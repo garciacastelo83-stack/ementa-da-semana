@@ -268,7 +268,7 @@
       workerPath: 'vendor/ocr/worker.min.js',
       corePath: 'vendor/ocr/tesseract-core-lstm.wasm.js',
       langPath: 'vendor/ocr',
-      gzip: true,
+      gzip: false,
       cacheMethod: 'none',
       workerBlobURL: false,
       logger: m => { if (progress && m.status === 'recognizing text') progress(m.progress); }

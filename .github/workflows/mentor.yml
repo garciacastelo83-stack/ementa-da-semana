@@ -86,7 +86,7 @@ jobs:
             cp mentor/android/app/build/outputs/bundle/release/app-release.aab "MentorIA-$V.aab"
           fi
           ls -la MentorIA-*
-          unzip -l "MentorIA-$V-dev.apk" | grep -E "assets/(index.html|js/app.js|vendor/ocr/por.traineddata.gz)"
+          unzip -l "MentorIA-$V-dev.apk" | grep -E "assets/(index.html|js/app.js|vendor/ocr/por.traineddata)"
 
       - name: Guardar como artefacto da compilação
         uses: actions/upload-artifact@v4
