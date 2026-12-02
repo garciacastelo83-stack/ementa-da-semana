@@ -318,18 +318,22 @@
     const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     box.innerHTML = '<div class="sec"><h3>Participantes</h3><span><button id="ef">Funções</button> <button id="ap">+ Adicionar</button></span></div>' + (ps.length ? '<div class="list">' + ps.map(p => {
       const c = personStats(t, p.id);
-      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc([p.funcao, classeDe(p) ? CLASSES_PL[classeDe(p)] : ''].filter(Boolean).join(' · ')) + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
+      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc([p.funcao, classeDe(p) ? CLASSES_PL[classeDe(p)] : '', p.oficial ? (p.cargo || 'Oficial') : ''].filter(Boolean).join(' · ')) + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
         (c.taxa != null ? '<span class="chip ' + (c.apto ? 'ok' : 'bad') + '">' + c.taxa + '%</span>' : '') + '</button>';
     }).join('') + '</div>' : '<div class="card empty">' + icon('users') + '<p>Adicione os participantes desta formação.</p></div>');
     bind(box);
     $('#ap').onclick = () => addParticipants(t);
     $('#ef').onclick = () => {
       if (!ps.length) return toast('Ainda não há participantes.');
-      sheet('<h3>Função de cada inscrito</h3><p class="small muted">Escolha a função de cada pessoa. <button class="chip gold" id="gf" style="border:0;cursor:pointer">Gerir lista de funções</button></p>' +
-        ps.map(p => '<label class="f">' + esc(p.nome) + '</label>' + funcSelect('data-fp="' + p.id + '"', p.funcao)).join('') +
+      sheet('<h3>Função de cada inscrito</h3><p class="small muted">Escolha a função de cada pessoa e marque quem é também oficial. <button class="chip gold" id="gf" style="border:0;cursor:pointer">Gerir lista de funções</button></p>' +
+        ps.map(p => '<label class="f">' + esc(p.nome) + '</label>' + funcSelect('data-fp="' + p.id + '"', p.funcao) +
+          '<div class="row" style="margin-top:6px"><label class="check" style="margin:0;flex:none"><input type="checkbox" data-of="' + p.id + '" ' + (p.oficial ? 'checked' : '') + '><span class="small">Oficial</span></label>' +
+          '<input class="in" data-cg="' + p.id + '" placeholder="Cargo (opcional)" value="' + esc(p.cargo || '') + '" style="min-height:38px;padding:7px 10px;' + (p.oficial ? '' : 'display:none') + '"></div>').join('') +
         '<div class="row mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="fS">Guardar</button></div>', (el, c) => {
-        $('#fS', el).onclick = () => { $$('[data-fp]', el).forEach(i => { const p = person(i.dataset.fp); if (p) p.funcao = i.value.trim(); }); save(); c(); route(); toast('Funções actualizadas.'); };
-        $('#gf', el).onclick = () => { $$('[data-fp]', el).forEach(i => { const p = person(i.dataset.fp); if (p) p.funcao = i.value.trim(); }); save(); c(); manageFunctions(() => $('#ef') && $('#ef').click()); };
+        $$('[data-of]', el).forEach(c => c.onchange = () => { $('[data-cg="' + c.dataset.of + '"]', el).style.display = c.checked ? '' : 'none'; });
+        const guardarOf = () => $$('[data-of]', el).forEach(c => { const p = person(c.dataset.of); if (p) { p.oficial = c.checked; p.cargo = c.checked ? $('[data-cg="' + p.id + '"]', el).value.trim() : ''; } });
+        $('#fS', el).onclick = () => { $$('[data-fp]', el).forEach(i => { const p = person(i.dataset.fp); if (p) p.funcao = i.value.trim(); }); guardarOf(); save(); c(); route(); toast('Funções actualizadas.'); };
+        $('#gf', el).onclick = () => { $$('[data-fp]', el).forEach(i => { const p = person(i.dataset.fp); if (p) p.funcao = i.value.trim(); }); guardarOf(); save(); c(); manageFunctions(() => $('#ef') && $('#ef').click()); };
       });
     };
   }
@@ -373,12 +377,15 @@
   function personForm(p) {
     return '<label class="f">Nome completo</label><input class="in" id="pN" value="' + esc(p.nome || '') + '">' +
       '<div class="g2"><div><label class="f">Telefone</label><input class="in" id="pT" type="tel" value="' + esc(p.tel || '') + '"></div><div><label class="f">E-mail</label><input class="in" id="pE" type="email" value="' + esc(p.email || '') + '"></div>' +
-      '<div><label class="f">Função</label>' + funcSelect('id="pF"', p.funcao) + '</div></div>';
+      '<div><label class="f">Função</label>' + funcSelect('id="pF"', p.funcao) + '</div></div>' +
+      '<label class="check"><input type="checkbox" id="pO" ' + (p.oficial ? 'checked' : '') + ' onchange="document.getElementById(\'pCg\').style.display=this.checked?\'\':\'none\'"><span>É também oficial</span></label>' +
+      '<input class="in" id="pCg" placeholder="Cargo de oficial (opcional, ex.: Secretário da Conferência)" value="' + esc(p.cargo || '') + '" style="' + (p.oficial ? '' : 'display:none') + '">';
   }
   function readPerson(el, p) {
     const nome = $('#pN', el).value.trim();
     if (!nome) { toast('Indique o nome.'); return null; }
-    return Object.assign(p, { nome, tel: $('#pT', el).value.trim(), email: $('#pE', el).value.trim(), funcao: $('#pF', el).value.trim() });
+    const oficial = $('#pO', el).checked;
+    return Object.assign(p, { nome, tel: $('#pT', el).value.trim(), email: $('#pE', el).value.trim(), funcao: $('#pF', el).value.trim(), oficial, cargo: oficial ? $('#pCg', el).value.trim() : '' });
   }
 
   // ---------- pessoas ----------
@@ -400,7 +407,7 @@
   }
   function personView(v, p) {
     const ts = S.trainings.filter(t => t.participantes.includes(p.id));
-    v.innerHTML = top(p.nome, p.funcao || '', '#/pessoas', '<button class="ib" id="eP" aria-label="Editar">' + icon('edit') + '</button>') + '<div class="screen" style="padding-top:4px">' +
+    v.innerHTML = top(p.nome, [p.funcao, p.oficial ? (p.cargo || 'Oficial') : ''].filter(Boolean).join(' · '), '#/pessoas', '<button class="ib" id="eP" aria-label="Editar">' + icon('edit') + '</button>') + '<div class="screen" style="padding-top:4px">' +
       '<div class="card small">' + (p.tel ? '<div>📞 <a href="tel:' + esc(p.tel.replace(/\s/g, '')) + '">' + esc(p.tel) + '</a></div>' : '') + (p.email ? '<div>✉ ' + esc(p.email) + '</div>' : '') + (!p.tel && !p.email ? '<span class="muted">Sem contactos registados.</span>' : '') + '</div>' +
       '<div class="sec"><h3>Formações</h3></div>' + (ts.length ? ts.map(t => {
         const c = personStats(t, p.id);
@@ -662,8 +669,8 @@
       doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
       doc.text(pdfSafe(titulo.toUpperCase() + ' (' + lista.length + ')'), 17, y + 5);
       doc.setTextColor(23, 38, 59);
-      doc.autoTable(Object.assign({}, tableStyle, { startY: y + 7, head: [['N.º', 'Nome', 'Função', 'Contacto']],
-        body: lista.map(p => [++n, p.nome, p.funcao || '-', p.tel || '']), columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 90 }, 2: { cellWidth: 45 } } }));
+      doc.autoTable(Object.assign({}, tableStyle, { startY: y + 7, head: [['N.º', 'Nome', 'Função', 'Oficial / cargo', 'Contacto']],
+        body: lista.map(p => [++n, p.nome, p.funcao || '-', p.oficial ? (p.cargo || 'Sim') : '', p.tel || '']), columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 70 }, 2: { cellWidth: 32 }, 3: { cellWidth: 42 } } }));
       y = doc.lastAutoTable.finalY + 6;
     });
     const cont = {};
@@ -672,6 +679,11 @@
     if (yy > 250) { doc.addPage(); yy = 20; }
     doc.setFontSize(9.5); doc.setFont('helvetica', 'bold'); doc.text('Resumo por classe:', 14, yy); doc.setFont('helvetica', 'normal');
     doc.text(pdfSafe(grupos.map(([g, l]) => g + ': ' + l.length).join('   |   ') + '   |   Total: ' + ps.length), 52, yy);
+    const ofs = ps.filter(p => p.oficial);
+    if (ofs.length) {
+      yy += 6; doc.setFont('helvetica', 'bold'); doc.text('Oficiais:', 14, yy); doc.setFont('helvetica', 'normal');
+      doc.text(pdfSafe(ofs.length + ' (' + ofs.filter(p => classeDe(p) === 'Clérigo').length + ' clérigos, ' + ofs.filter(p => classeDe(p) === 'Leigo').length + ' leigos' + (ofs.some(p => !classeDe(p)) ? ', ' + ofs.filter(p => !classeDe(p)).length + ' sem função' : '') + ')'), 52, yy);
+    }
     yy += 6; doc.setFont('helvetica', 'bold'); doc.text('Resumo por função:', 14, yy); doc.setFont('helvetica', 'normal');
     doc.text(doc.splitTextToSize(pdfSafe(Object.entries(cont).map(([f, k]) => f + ': ' + k).join('   |   ')), 144), 52, yy);
     yy += 22; doc.line(120, yy, 196, yy); doc.setFontSize(9); doc.text(pdfSafe(S.settings.responsavel || 'O(A) Responsável'), 158, yy + 5, { align: 'center' });
@@ -694,7 +706,7 @@
     const doc = newDoc();
     let y = header(doc, 'Ficha individual de assiduidade', t);
     const c = personStats(t, p.id);
-    y = info(doc, y, [['Nome', p.nome], ['Função', p.funcao], ['Telefone', p.tel], ['Assiduidade', c.taxa != null ? c.taxa + '% (' + (c.apto ? 'apto' : 'não apto') + ')' : 'sem registos'], ['Horas frequentadas', c.horas ? c.horas + ' h' : '']]);
+    y = info(doc, y, [['Nome', p.nome], ['Função', p.funcao], ['Oficial', p.oficial ? (p.cargo || 'Sim') : ''], ['Telefone', p.tel], ['Assiduidade', c.taxa != null ? c.taxa + '% (' + (c.apto ? 'apto' : 'não apto') + ')' : 'sem registos'], ['Horas frequentadas', c.horas ? c.horas + ' h' : '']]);
     const done = sessionsDone(t);
     doc.autoTable(Object.assign({}, tableStyle, { startY: y, head: [['Data', 'Sessão', 'Estado', 'Observação']],
       body: done.map(s => [fmtD(s.data), s.tema || 'Sessão', MARKS[(s.presencas[p.id] || {}).s || 'F'], (s.presencas[p.id] || {}).obs || '']),
@@ -734,10 +746,10 @@
   function csv(t) {
     const done = sessionsDone(t);
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const rows = [['Nome', 'Função', 'Telefone'].concat(done.map(s => fmtD(s.data) + ' ' + (s.tema || ''))).concat(['Presenças', 'Atrasos', 'Justificadas', 'Faltas', 'Assiduidade %', 'Situação'])];
+    const rows = [['Nome', 'Função', 'Oficial / cargo', 'Telefone'].concat(done.map(s => fmtD(s.data) + ' ' + (s.tema || ''))).concat(['Presenças', 'Atrasos', 'Justificadas', 'Faltas', 'Assiduidade %', 'Situação'])];
     t.participantes.map(person).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).forEach(p => {
       const c = personStats(t, p.id);
-      rows.push([p.nome, p.funcao, p.tel].concat(done.map(s => (s.presencas[p.id] || {}).s || 'F')).concat([c.P, c.A, c.J, c.F, c.taxa, c.apto ? 'Apto' : 'Não apto']));
+      rows.push([p.nome, p.funcao, p.oficial ? (p.cargo || 'Sim') : '', p.tel].concat(done.map(s => (s.presencas[p.id] || {}).s || 'F')).concat([c.P, c.A, c.J, c.F, c.taxa, c.apto ? 'Apto' : 'Não apto']));
     });
     const text = '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
     saveFile(('Presencas ' + t.nome).replace(/[^\p{L}\p{N} _-]+/gu, '').replace(/\s+/g, '-') + '.csv', new Blob([text], { type: 'text/csv' }), 'text/csv');
