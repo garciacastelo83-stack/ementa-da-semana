@@ -76,6 +76,13 @@
     S.lista29 = true;
     save();
   }
+  // Lista de funções gerida pelo utilizador
+  if (!Array.isArray(S.settings.funcoes)) {
+    const base = ['Reverendo', 'Pastor', 'Evangelista', 'Diácono', 'Líder', 'Missionário', 'Membro'];
+    S.people.forEach(p => { if (p.funcao && !base.some(f => f.toLowerCase() === p.funcao.toLowerCase())) base.push(p.funcao); });
+    S.settings.funcoes = base;
+    save();
+  }
   // Nome definitivo da formação (para quem já tinha a versão com o nome provisório)
   if (!S.renomeFe) {
     S.trainings.forEach(t => { if (t.nome === 'Formação 2026') t.nome = 'A Fé vem pelo ouvir'; });
@@ -312,11 +319,11 @@
     $('#ap').onclick = () => addParticipants(t);
     $('#ef').onclick = () => {
       if (!ps.length) return toast('Ainda não há participantes.');
-      const funcs = Array.from(new Set(['Reverendo', 'Pastor', 'Evangelista', 'Diácono', 'Líder', 'Missionário', 'Membro'].concat(S.people.map(p => p.funcao).filter(Boolean))));
-      sheet('<h3>Função de cada inscrito</h3><p class="small muted">Escreva ou escolha a função. Aparece na lista de inscritos.</p><datalist id="dlF">' + funcs.map(f => '<option value="' + esc(f) + '">').join('') + '</datalist>' +
-        ps.map(p => '<label class="f">' + esc(p.nome) + '</label><input class="in" list="dlF" data-fp="' + p.id + '" value="' + esc(p.funcao || '') + '">').join('') +
+      sheet('<h3>Função de cada inscrito</h3><p class="small muted">Escolha a função de cada pessoa. <button class="chip gold" id="gf" style="border:0;cursor:pointer">Gerir lista de funções</button></p>' +
+        ps.map(p => '<label class="f">' + esc(p.nome) + '</label>' + funcSelect('data-fp="' + p.id + '"', p.funcao)).join('') +
         '<div class="row mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="fS">Guardar</button></div>', (el, c) => {
         $('#fS', el).onclick = () => { $$('[data-fp]', el).forEach(i => { const p = person(i.dataset.fp); if (p) p.funcao = i.value.trim(); }); save(); c(); route(); toast('Funções actualizadas.'); };
+        $('#gf', el).onclick = () => { $$('[data-fp]', el).forEach(i => { const p = person(i.dataset.fp); if (p) p.funcao = i.value.trim(); }); save(); c(); manageFunctions(() => $('#ef') && $('#ef').click()); };
       });
     };
   }
@@ -360,7 +367,7 @@
   function personForm(p) {
     return '<label class="f">Nome completo</label><input class="in" id="pN" value="' + esc(p.nome || '') + '">' +
       '<div class="g2"><div><label class="f">Telefone</label><input class="in" id="pT" type="tel" value="' + esc(p.tel || '') + '"></div><div><label class="f">E-mail</label><input class="in" id="pE" type="email" value="' + esc(p.email || '') + '"></div>' +
-      '<div><label class="f">Função</label><input class="in" id="pF" list="dlF2" value="' + esc(p.funcao || '') + '"><datalist id="dlF2">' + ['Reverendo', 'Pastor', 'Evangelista', 'Diácono', 'Líder', 'Missionário', 'Membro'].map(f => '<option value="' + f + '">').join('') + '</datalist></div></div>';
+      '<div><label class="f">Função</label>' + funcSelect('id="pF"', p.funcao) + '</div></div>';
   }
   function readPerson(el, p) {
     const nome = $('#pN', el).value.trim();
@@ -456,6 +463,57 @@
     } catch (e) { LOGO = null; }
   }
   loadLogo();
+  const funcList = () => S.settings.funcoes || [];
+  function funcSelect(attr, cur) {
+    const list = funcList().slice();
+    if (cur && !list.some(f => f.toLowerCase() === cur.toLowerCase())) list.push(cur);
+    return '<select class="in" ' + attr + '><option value="">— sem função —</option>' + list.map(f => '<option ' + (cur && f.toLowerCase() === cur.toLowerCase() ? 'selected' : '') + '>' + esc(f) + '</option>').join('') + '</select>';
+  }
+  function manageFunctions(after) {
+    sheet('<h3>Lista de funções</h3><p class="small muted">Acrescente, retire, mude o nome ou a ordem. A ordem é usada na lista de inscritos.</p><div id="fl" class="list mt"></div>' +
+      '<div class="row mt"><input class="in" id="fn" placeholder="Nova função (ex.: Presbítero)"><button class="btn sm" id="fa" style="flex:none">Acrescentar</button></div>' +
+      '<button class="btn block mt" data-close>Concluído</button>', (el, close) => {
+      const draw = () => {
+        const fs = funcList();
+        $('#fl', el).innerHTML = fs.length ? fs.map((f, i) => {
+          const n = S.people.filter(p => (p.funcao || '').toLowerCase() === f.toLowerCase()).length;
+          return '<div class="li" style="cursor:default"><span class="grow small"><b>' + esc(f) + '</b><br><span class="tiny muted">' + n + (n === 1 ? ' pessoa' : ' pessoas') + '</span></span>' +
+            '<button class="btn ghost sm" data-up="' + i + '" aria-label="Subir" ' + (i ? '' : 'disabled') + '>↑</button><button class="btn ghost sm" data-rn="' + i + '">Mudar</button><button class="btn danger sm" data-rm="' + i + '">Retirar</button></div>';
+        }).join('') : '<div class="empty small">Ainda não há funções.</div>';
+        $$('[data-up]', el).forEach(b => b.onclick = () => { const i = +b.dataset.up; const a = S.settings.funcoes; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); draw(); });
+        $$('[data-rn]', el).forEach(b => b.onclick = () => {
+          const i = +b.dataset.rn, old = S.settings.funcoes[i];
+          sheet('<h3>Mudar o nome</h3><input class="in" id="nn" value="' + esc(old) + '"><div class="row mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="nk">Guardar</button></div>', (e2, c2) => {
+            $('#nk', e2).onclick = () => {
+              const nv = $('#nn', e2).value.trim();
+              if (!nv) return toast('Escreva o nome da função.');
+              if (funcList().some((f, k) => k !== i && f.toLowerCase() === nv.toLowerCase())) return toast('Essa função já existe.');
+              S.settings.funcoes[i] = nv;
+              S.people.forEach(p => { if ((p.funcao || '').toLowerCase() === old.toLowerCase()) p.funcao = nv; });
+              save(); c2(); draw(); toast('Nome alterado também nas pessoas com esta função.');
+            };
+          });
+        });
+        $$('[data-rm]', el).forEach(b => b.onclick = async () => {
+          const i = +b.dataset.rm, f = S.settings.funcoes[i];
+          const n = S.people.filter(p => (p.funcao || '').toLowerCase() === f.toLowerCase()).length;
+          if (!await confirmBox('Retirar função', 'A função «' + f + '» sai da lista.' + (n ? ' As ' + n + ' pessoa(s) que a têm ficam sem função.' : ''), 'Retirar')) return;
+          S.settings.funcoes.splice(i, 1);
+          S.people.forEach(p => { if ((p.funcao || '').toLowerCase() === f.toLowerCase()) p.funcao = ''; });
+          save(); draw();
+        });
+      };
+      $('#fa', el).onclick = () => {
+        const nv = $('#fn', el).value.trim();
+        if (!nv) return toast('Escreva o nome da função.');
+        if (funcList().some(f => f.toLowerCase() === nv.toLowerCase())) return toast('Essa função já existe.');
+        S.settings.funcoes.push(nv); save(); $('#fn', el).value = ''; draw();
+      };
+      draw();
+      const obs = new MutationObserver(() => { if (!document.body.contains(el)) { obs.disconnect(); after && after(); } });
+      obs.observe(document.body, { childList: true });
+    });
+  }
   function orgLines(t) {
     return [S.settings.org, S.settings.org2, t && t.promotor].filter(Boolean);
   }
@@ -571,7 +629,7 @@
     out(doc, 'Relatorio ' + t.nome);
   }
   const FUNC_ORDER = ['bispo', 'superintendente', 'reverendo', 'pastor', 'evangelista', 'diácono', 'líder', 'presbítero', 'missionário', 'professor', 'membro'];
-  function funcRank(p) { const f = (p.funcao || '').toLowerCase(); const i = FUNC_ORDER.findIndex(x => f.startsWith(x)); return i < 0 ? (f ? 50 : 99) : i; }
+  function funcRank(p) { const f = (p.funcao || '').toLowerCase(); if (!f) return 999; const i = funcList().findIndex(x => x.toLowerCase() === f); return i < 0 ? 500 : i; }
   function pdfInscritos(t) {
     const doc = newDoc();
     let y = header(doc, 'Lista de membros inscritos', t);
@@ -665,6 +723,7 @@
       '<label class="check"><input type="checkbox" id="j" ' + (st.justCount ? 'checked' : '') + '><span>Contar as faltas justificadas como presença no cálculo da assiduidade</span></label>' +
       '<label class="f">Tema</label><div class="seg"><button data-t="light" class="' + (st.theme !== 'dark' ? 'on' : '') + '">Claro</button><button data-t="dark" class="' + (st.theme === 'dark' ? 'on' : '') + '">Escuro</button></div>' +
       '<button class="btn block mt" id="sv">Guardar</button></div>' +
+      '<div class="sec"><h3>Funções</h3></div><div class="list"><button class="li" id="gfu">' + icon('users') + '<span class="grow small">Gerir lista de funções<br><span class="tiny muted">' + esc(funcList().join(', ') || 'sem funções') + '</span></span></button></div>' +
       '<div class="sec"><h3>Cópia de segurança</h3></div><div class="list"><button class="li" id="ex">' + icon('pdf') + '<span class="grow small">Exportar todos os dados (ficheiro .json)</span></button><button class="li" id="im">' + icon('plus') + '<span class="grow small">Restaurar a partir de uma cópia</span></button><button class="li" id="wp" style="color:var(--F)">' + icon('edit') + '<span class="grow small">Apagar todos os dados</span></button></div>' +
       '<input type="file" id="imf" accept=".json,application/json" hidden><p class="tiny muted center mt2">Presenças · versão 1.0 · os dados ficam guardados apenas neste telemóvel.<br>Faça cópias de segurança regularmente.</p></div>';
     const prev = () => { $('#lgPrev').innerHTML = st.logo ? '<img src="' + (st.logo.startsWith('data:') ? st.logo : 'img/logo-igreja.png') + '" style="width:100%;height:100%;object-fit:contain">' : '<span class="tiny muted">nenhum</span>'; };
@@ -680,6 +739,7 @@
     };
     $('#sv').onclick = () => { st.org = $('#o').value.trim(); st.org2 = $('#o2').value.trim(); st.responsavel = $('#r').value.trim(); st.minimo = Math.max(0, Math.min(100, +$('#m').value || 0)); st.justCount = $('#j').checked; save(); toast('Definições guardadas.'); };
     $$('[data-t]', v).forEach(b => b.onclick = () => { st.theme = b.dataset.t; save(); route(); });
+    $('#gfu').onclick = () => manageFunctions(() => route());
     $('#ex').onclick = () => saveFile('presencas-copia-' + today() + '.json', new Blob([JSON.stringify({ app: 'Presencas', version: 1, data: S })], { type: 'application/json' }), 'application/json');
     $('#im').onclick = () => $('#imf').click();
     $('#imf').onchange = async e => {
