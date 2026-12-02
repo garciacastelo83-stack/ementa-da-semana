@@ -21,7 +21,14 @@
   const today = () => new Date().toISOString().slice(0, 10);
 
   // ---------- dados ----------
+  // Lista inicial de participantes (actualização de 02/12/2026): acrescentada uma única vez, sem duplicar nomes já existentes
+  const SEED_NAMES = ["Rev. Bartolomeu Dias Sapalo", "Pr. Suzana Sapalo", "Pr. José Molimo", "Pr. Celestino Lava", "Pr. Serafim Martins", "Rev. Osvaldo Machado", "Rev. Luís Sebastião", "Pedro Cauende", "Maria Milagre Cauende", "Conceição Machado", "Filipe Kunga", "Madalena Feijó", "Celeste Feijó", "Celma Feijó", "Hilário Chily", "Rosa Chily", "Nhinguica Buanha", "José da Silva", "Armando Martins", "Tchissola Buanha", "Rosário Buanha"];
   let S = load();
+  if (!S.seed20261202) {
+    SEED_NAMES.forEach(n => { if (!S.people.some(p => p.nome.toLowerCase() === n.toLowerCase())) S.people.push({ id: uid(), nome: n, tel: '', email: '', grupo: '', funcao: /^(Rev|Pr)\./.test(n) ? (n.startsWith('Rev') ? 'Reverendo' : 'Pastor') : '' }); });
+    S.seed20261202 = true;
+    save();
+  }
   function load() {
     try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.trainings) return d; } catch (e) { /* */ }
     return { settings: { org: '', responsavel: '', minimo: 75, justCount: false, theme: 'light' }, people: [], trainings: [] };
