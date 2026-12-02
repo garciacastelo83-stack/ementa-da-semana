@@ -29,6 +29,18 @@
     S.seed20261202 = true;
     save();
   }
+  // Formação com os formandos da lista já inscritos (criada uma única vez; o nome pode ser alterado na app)
+  if (!S.seedFormacao20261202) {
+    const ids = SEED_NAMES.map(n => {
+      let p = S.people.find(x => x.nome.toLowerCase() === n.toLowerCase());
+      if (!p) { p = { id: uid(), nome: n, tel: '', email: '', grupo: '', funcao: /^(Rev|Pr)\./.test(n) ? (n.startsWith('Rev') ? 'Reverendo' : 'Pastor') : '' }; S.people.push(p); }
+      return p.id;
+    });
+    S.trainings.unshift({ id: uid(), nome: 'Formação 2026', tipo: 'Igreja', org: S.settings.org || '', local: '', formadores: '', descricao: '',
+      inicio: new Date().toISOString().slice(0, 10), fim: '', carga: '', minimo: S.settings.minimo || 75, participantes: ids, sessoes: [], arquivada: false });
+    S.seedFormacao20261202 = true;
+    save();
+  }
   function load() {
     try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.trainings) return d; } catch (e) { /* */ }
     return { settings: { org: '', responsavel: '', minimo: 75, justCount: false, theme: 'light' }, people: [], trainings: [] };
