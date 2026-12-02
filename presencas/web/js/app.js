@@ -41,6 +41,15 @@
     S.seedFormacao20261202 = true;
     save();
   }
+  // Timbre da Igreja Metodista Global e comissão promotora (aplicado uma única vez)
+  if (!S.timbre20261202) {
+    if (!S.settings.org || S.settings.org === 'Igreja X') S.settings.org = 'IGREJA METODISTA GLOBAL';
+    if (!S.settings.org2) S.settings.org2 = 'CONFERÊNCIA ANUAL DE ANGOLA';
+    if (!S.settings.logo) S.settings.logo = 'padrao';
+    S.trainings.forEach(t => { if (t.nome === 'A Fé vem pelo ouvir' || t.nome === 'Formação 2026') { t.promotor = t.promotor || 'Comissão de Evangelismo, Multiplicação de Igrejas, Mobilização Missional e Respostas a Desastres'; t.org = ''; t.formadores = t.formadores || 'Sociedade Bíblica de Angola'; } });
+    S.timbre20261202 = true;
+    save();
+  }
   // Nome definitivo da formação (para quem já tinha a versão com o nome provisório)
   if (!S.renomeFe) {
     S.trainings.forEach(t => { if (t.nome === 'Formação 2026') t.nome = 'A Fé vem pelo ouvir'; });
@@ -152,6 +161,7 @@
       '<div class="g2"><div><label class="f">Tipo</label><select class="in" id="tT">' + TIPOS.map(x => '<option ' + (x === t.tipo ? 'selected' : '') + '>' + x + '</option>').join('') + '</select></div><div><label class="f">Organização / igreja</label><input class="in" id="tO" value="' + esc(t.org) + '"></div>' +
       '<div><label class="f">Data de início</label><input class="in" type="date" id="tI" value="' + esc(t.inicio) + '"></div><div><label class="f">Data de fim</label><input class="in" type="date" id="tF" value="' + esc(t.fim) + '"></div>' +
       '<div><label class="f">Local</label><input class="in" id="tL" value="' + esc(t.local) + '"></div><div><label class="f">Carga horária (h)</label><input class="in" type="number" min="0" id="tC" value="' + esc(t.carga) + '"></div></div>' +
+      '<label class="f">Iniciativa / comissão promotora (aparece no cabeçalho dos PDF)</label><input class="in" id="tP" value="' + esc(t.promotor || '') + '">' +
       '<label class="f">Formador(es)</label><input class="in" id="tFo" value="' + esc(t.formadores) + '">' +
       '<label class="f">Assiduidade mínima para aprovação/certificado (%)</label><input class="in" type="number" min="0" max="100" id="tM" value="' + esc(t.minimo) + '">' +
       '<label class="f">Descrição (opcional)</label><textarea class="in" id="tD">' + esc(t.descricao) + '</textarea>' +
@@ -161,7 +171,7 @@
         const nome = $('#tN', el).value.trim();
         if (!nome) return toast('Indique o nome da formação.');
         Object.assign(t, { nome, tipo: $('#tT', el).value, org: $('#tO', el).value.trim(), inicio: $('#tI', el).value, fim: $('#tF', el).value, local: $('#tL', el).value.trim(),
-          carga: $('#tC', el).value, formadores: $('#tFo', el).value.trim(), minimo: Math.max(0, Math.min(100, +$('#tM', el).value || 0)), descricao: $('#tD', el).value.trim() });
+          carga: $('#tC', el).value, promotor: $('#tP', el).value.trim(), formadores: $('#tFo', el).value.trim(), minimo: Math.max(0, Math.min(100, +$('#tM', el).value || 0)), descricao: $('#tD', el).value.trim() });
         if (n) S.trainings.unshift(t);
         save(); close();
         if (n) location.hash = '#/f/' + t.id; else route();
@@ -267,13 +277,22 @@
   // ---------- participantes da formação ----------
   function participantsTab(box, t) {
     const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    box.innerHTML = '<div class="sec"><h3>Participantes</h3><button id="ap">+ Adicionar</button></div>' + (ps.length ? '<div class="list">' + ps.map(p => {
+    box.innerHTML = '<div class="sec"><h3>Participantes</h3><span><button id="ef">Funções</button> <button id="ap">+ Adicionar</button></span></div>' + (ps.length ? '<div class="list">' + ps.map(p => {
       const c = personStats(t, p.id);
-      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc(p.grupo || '') + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
+      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc([p.funcao, p.grupo].filter(Boolean).join(' · ')) + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
         (c.taxa != null ? '<span class="chip ' + (c.apto ? 'ok' : 'bad') + '">' + c.taxa + '%</span>' : '') + '</button>';
     }).join('') + '</div>' : '<div class="card empty">' + icon('users') + '<p>Adicione os participantes desta formação.</p></div>');
     bind(box);
     $('#ap').onclick = () => addParticipants(t);
+    $('#ef').onclick = () => {
+      if (!ps.length) return toast('Ainda não há participantes.');
+      const funcs = Array.from(new Set(['Reverendo', 'Pastor', 'Evangelista', 'Diácono', 'Líder', 'Missionário', 'Membro'].concat(S.people.map(p => p.funcao).filter(Boolean))));
+      sheet('<h3>Função de cada inscrito</h3><p class="small muted">Escreva ou escolha a função. Aparece na lista de inscritos.</p><datalist id="dlF">' + funcs.map(f => '<option value="' + esc(f) + '">').join('') + '</datalist>' +
+        ps.map(p => '<label class="f">' + esc(p.nome) + '</label><input class="in" list="dlF" data-fp="' + p.id + '" value="' + esc(p.funcao || '') + '">').join('') +
+        '<div class="row mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="fS">Guardar</button></div>', (el, c) => {
+        $('#fS', el).onclick = () => { $$('[data-fp]', el).forEach(i => { const p = person(i.dataset.fp); if (p) p.funcao = i.value.trim(); }); save(); c(); route(); toast('Funções actualizadas.'); };
+      });
+    };
   }
   function addParticipants(t) {
     const others = S.people.filter(p => !t.participantes.includes(p.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
@@ -373,6 +392,7 @@
   function reportsTab(box, t) {
     const done = sessionsDone(t);
     box.innerHTML = '<div class="sec"><h3>Relatórios em PDF</h3></div><div class="list">' +
+      '<button class="li" id="r0">' + icon('users') + '<span class="grow"><b class="small">Lista de membros inscritos e função</b><br><span class="tiny muted">Ordenada por função, com resumo</span></span></button>' +
       '<button class="li" id="r1">' + icon('pdf') + '<span class="grow"><b class="small">Relatório completo da formação</b><br><span class="tiny muted">Dados, sessões, mapa de presenças e assiduidade de cada participante</span></span></button>' +
       '<button class="li" id="r2">' + icon('check') + '<span class="grow"><b class="small">Lista de aptos e não aptos</b><br><span class="tiny muted">Segundo a assiduidade mínima de ' + (t.minimo || S.settings.minimo) + '%</span></span></button>' +
       '<button class="li" id="r3">' + icon('cal') + '<span class="grow"><b class="small">Folha de presenças de uma sessão</b><br><span class="tiny muted">Com coluna para assinaturas</span></span></button>' +
@@ -380,6 +400,7 @@
       '<button class="li" id="r5">' + icon('award') + '<span class="grow"><b class="small">Certificados dos participantes aptos</b><br><span class="tiny muted">Um certificado por página</span></span></button>' +
       '<button class="li" id="r6">' + icon('list') + '<span class="grow"><b class="small">Exportar para Excel (CSV)</b><br><span class="tiny muted">Mapa de presenças em folha de cálculo</span></span></button></div>' +
       (done.length ? '' : '<p class="small muted mt">Ainda não há presenças registadas. Os relatórios ficam mais completos depois da primeira chamada.</p>');
+    $('#r0').onclick = () => pdfInscritos(t);
     $('#r1').onclick = () => pdfRelatorio(t);
     $('#r2').onclick = () => pdfAptos(t);
     const pickSess = (cb, all) => {
@@ -396,6 +417,23 @@
     $('#r6').onclick = () => csv(t);
   }
 
+  // ---------- logótipo para os PDF ----------
+  let LOGO = null;
+  async function loadLogo() {
+    LOGO = null;
+    const l = S.settings.logo;
+    if (!l) return;
+    if (l.startsWith('data:')) { LOGO = l; return; }
+    try {
+      const b = await (await fetch('img/logo-igreja.png')).blob();
+      LOGO = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+    } catch (e) { LOGO = null; }
+  }
+  loadLogo();
+  function orgLines(t) {
+    return [S.settings.org, S.settings.org2, t && t.promotor].filter(Boolean);
+  }
+
   // ---------- PDF ----------
   const pdfSafe = s => String(s == null ? '' : s).replace(/[—–]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x00-\xFF€…]/g, '');
   function newDoc(orient) {
@@ -404,11 +442,26 @@
   }
   function header(doc, title, t) {
     const W = doc.internal.pageSize.getWidth();
-    doc.setFillColor(31, 58, 95); doc.rect(0, 0, W, 22, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(pdfSafe(title), 14, 10);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(pdfSafe([t.nome, t.org || S.settings.org].filter(Boolean).join('  |  ')), 14, 16.5);
+    const lines = orgLines(t);
+    let y = 14;
+    if (LOGO) doc.addImage(LOGO, 'PNG', 14, 9, 22, 22);
+    doc.setTextColor(31, 58, 95);
+    lines.forEach((ln, i) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(i === 0 ? 13 : i === 1 ? 10.5 : 9);
+      const parts = doc.splitTextToSize(pdfSafe(i === 2 ? ln.toUpperCase() : ln), W - 90);
+      parts.forEach(pt => { doc.text(pt, W / 2, y, { align: 'center' }); y += i === 0 ? 5.6 : 4.6; });
+    });
+    y = Math.max(y, 33);
+    doc.setDrawColor(201, 151, 59); doc.setLineWidth(0.8); doc.line(14, y, W - 14, y);
+    doc.setDrawColor(31, 58, 95); doc.setLineWidth(0.3); doc.line(14, y + 1.2, W - 14, y + 1.2);
+    y += 9;
+    doc.setTextColor(23, 38, 59); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+    doc.text(pdfSafe(title.toUpperCase()), W / 2, y, { align: 'center' });
+    y += 6;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(80, 90, 105);
+    doc.text(pdfSafe('Formação: «' + t.nome + '»'), W / 2, y, { align: 'center' });
     doc.setTextColor(23, 38, 59);
-    return 30;
+    return y + 9;
   }
   function footer(doc) {
     const n = doc.getNumberOfPages(), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
@@ -491,6 +544,23 @@
     }
     out(doc, 'Relatorio ' + t.nome);
   }
+  const FUNC_ORDER = ['bispo', 'superintendente', 'reverendo', 'pastor', 'evangelista', 'diácono', 'líder', 'presbítero', 'missionário', 'professor', 'membro'];
+  function funcRank(p) { const f = (p.funcao || '').toLowerCase(); const i = FUNC_ORDER.findIndex(x => f.startsWith(x)); return i < 0 ? (f ? 50 : 99) : i; }
+  function pdfInscritos(t) {
+    const doc = newDoc();
+    let y = header(doc, 'Lista de membros inscritos', t);
+    y = info(doc, y, [['Período', [fmtD(t.inicio), fmtD(t.fim)].filter(Boolean).join(' a ')], ['Local', t.local], ['Formador(es)', t.formadores], ['Total de inscritos', t.participantes.length]]);
+    const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => funcRank(a) - funcRank(b) || a.nome.localeCompare(b.nome, 'pt'));
+    doc.autoTable(Object.assign({}, tableStyle, { startY: y, head: [['N.º', 'Nome', 'Função', 'Grupo / ministério', 'Contacto']],
+      body: ps.map((p, i) => [i + 1, p.nome, p.funcao || '-', p.grupo || '', p.tel || '']), columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 68 }, 2: { cellWidth: 34 } } }));
+    const cont = {};
+    ps.forEach(p => { const f = p.funcao || 'Sem função indicada'; cont[f] = (cont[f] || 0) + 1; });
+    let yy = doc.lastAutoTable.finalY + 7;
+    doc.setFontSize(9.5); doc.setFont('helvetica', 'bold'); doc.text('Resumo por função:', 14, yy); doc.setFont('helvetica', 'normal');
+    doc.text(pdfSafe(Object.entries(cont).map(([f, n]) => f + ': ' + n).join('   |   ')), 50, yy);
+    yy += 22; doc.line(120, yy, 196, yy); doc.setFontSize(9); doc.text(pdfSafe(S.settings.responsavel || 'O(A) Responsável'), 158, yy + 5, { align: 'center' });
+    out(doc, 'Inscritos ' + t.nome);
+  }
   function pdfAptos(t) {
     const doc = newDoc();
     let y = header(doc, 'Lista de aptos', t);
@@ -522,16 +592,20 @@
       if (i) doc.addPage();
       const c = personStats(t, p.id);
       doc.setDrawColor(201, 151, 59); doc.setLineWidth(1.6); doc.rect(10, 10, W - 20, H - 20); doc.setLineWidth(0.4); doc.rect(14, 14, W - 28, H - 28);
-      doc.setTextColor(31, 58, 95); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(pdfSafe((t.org || S.settings.org || '').toUpperCase()), W / 2, 34, { align: 'center' });
-      doc.setFontSize(30); doc.text('CERTIFICADO', W / 2, 56, { align: 'center' });
-      doc.setFontSize(13); doc.setFont('helvetica', 'normal'); doc.setTextColor(60, 70, 85); doc.text('de participação', W / 2, 65, { align: 'center' });
-      doc.setFontSize(12); doc.text('Certifica-se que', W / 2, 86, { align: 'center' });
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(24); doc.setTextColor(23, 38, 59); doc.text(pdfSafe(p.nome), W / 2, 101, { align: 'center' });
+      if (LOGO) doc.addImage(LOGO, 'PNG', W / 2 - 10, 18, 20, 20);
+      doc.setTextColor(31, 58, 95); doc.setFont('helvetica', 'bold');
+      let cy = LOGO ? 44 : 30;
+      orgLines(t).forEach((ln, k) => { doc.setFontSize(k === 0 ? 12 : k === 1 ? 10 : 8.5); doc.splitTextToSize(pdfSafe(ln.toUpperCase()), 220).forEach(pt => { doc.text(pt, W / 2, cy, { align: 'center' }); cy += 4.6; }); });
+      const ty = Math.max(62, cy + 12);
+      doc.setFontSize(30); doc.text('CERTIFICADO', W / 2, ty, { align: 'center' });
+      doc.setFontSize(13); doc.setFont('helvetica', 'normal'); doc.setTextColor(60, 70, 85); doc.text('de participação', W / 2, ty + 9, { align: 'center' });
+      doc.setFontSize(12); doc.text('Certifica-se que', W / 2, ty + 24, { align: 'center' });
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(24); doc.setTextColor(23, 38, 59); doc.text(pdfSafe(p.nome), W / 2, ty + 37, { align: 'center' });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(60, 70, 85);
       const per = t.inicio && t.fim ? ', realizada de ' + fmtD(t.inicio) + ' a ' + fmtD(t.fim) : t.inicio ? ', iniciada a ' + fmtD(t.inicio) : '';
       const txt = 'participou na formação «' + t.nome + '»' + per + (t.local ? ', em ' + t.local : '') + ', com uma assiduidade de ' + c.taxa + '%' + (t.carga ? ' e carga horária de ' + t.carga + ' horas' : '') + '.';
-      doc.text(doc.splitTextToSize(pdfSafe(txt), 210), W / 2, 115, { align: 'center' });
-      doc.setFontSize(10); doc.text(pdfSafe(new Date().toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })), W / 2, 146, { align: 'center' });
+      doc.text(doc.splitTextToSize(pdfSafe(txt), 210), W / 2, ty + 50, { align: 'center' });
+      doc.setFontSize(10); doc.text(pdfSafe(new Date().toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })), W / 2, ty + 72, { align: 'center' });
       doc.line(40, 172, 120, 172); doc.line(177, 172, 257, 172);
       doc.text(pdfSafe(t.formadores ? t.formadores : 'O(A) Formador(a)'), 80, 178, { align: 'center' });
       doc.text(pdfSafe(S.settings.responsavel || 'O(A) Responsável'), 217, 178, { align: 'center' });
@@ -557,7 +631,9 @@
   function settingsView(v) {
     const st = S.settings;
     v.innerHTML = '<div class="screen"><h1>Definições</h1><div class="card mt">' +
-      '<label class="f" style="margin-top:0">Nome da organização / igreja (aparece nos PDF)</label><input class="in" id="o" value="' + esc(st.org) + '">' +
+      '<label class="f" style="margin-top:0">Cabeçalho, 1.ª linha (organização / igreja)</label><input class="in" id="o" value="' + esc(st.org) + '">' +
+      '<label class="f">Cabeçalho, 2.ª linha</label><input class="in" id="o2" value="' + esc(st.org2 || '') + '">' +
+      '<label class="f">Logótipo dos documentos</label><div class="row"><span id="lgPrev" style="width:56px;height:56px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;flex:none"></span><button class="btn ghost sm" id="lgCh">Escolher imagem</button><button class="btn ghost sm" id="lgRm">Sem logótipo</button></div><input type="file" id="lgF" accept="image/*" hidden>' +
       '<label class="f">Responsável (assina relatórios e certificados)</label><input class="in" id="r" value="' + esc(st.responsavel) + '">' +
       '<label class="f">Assiduidade mínima predefinida (%)</label><input class="in" id="m" type="number" min="0" max="100" value="' + esc(st.minimo) + '">' +
       '<label class="check"><input type="checkbox" id="j" ' + (st.justCount ? 'checked' : '') + '><span>Contar as faltas justificadas como presença no cálculo da assiduidade</span></label>' +
@@ -565,7 +641,18 @@
       '<button class="btn block mt" id="sv">Guardar</button></div>' +
       '<div class="sec"><h3>Cópia de segurança</h3></div><div class="list"><button class="li" id="ex">' + icon('pdf') + '<span class="grow small">Exportar todos os dados (ficheiro .json)</span></button><button class="li" id="im">' + icon('plus') + '<span class="grow small">Restaurar a partir de uma cópia</span></button><button class="li" id="wp" style="color:var(--F)">' + icon('edit') + '<span class="grow small">Apagar todos os dados</span></button></div>' +
       '<input type="file" id="imf" accept=".json,application/json" hidden><p class="tiny muted center mt2">Presenças · versão 1.0 · os dados ficam guardados apenas neste telemóvel.<br>Faça cópias de segurança regularmente.</p></div>';
-    $('#sv').onclick = () => { st.org = $('#o').value.trim(); st.responsavel = $('#r').value.trim(); st.minimo = Math.max(0, Math.min(100, +$('#m').value || 0)); st.justCount = $('#j').checked; save(); toast('Definições guardadas.'); };
+    const prev = () => { $('#lgPrev').innerHTML = st.logo ? '<img src="' + (st.logo.startsWith('data:') ? st.logo : 'img/logo-igreja.png') + '" style="width:100%;height:100%;object-fit:contain">' : '<span class="tiny muted">nenhum</span>'; };
+    prev();
+    $('#lgCh').onclick = () => $('#lgF').click();
+    $('#lgRm').onclick = () => { st.logo = ''; save(); loadLogo(); prev(); toast('Os documentos passam a sair sem logótipo.'); };
+    $('#lgF').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      const img = new Image(); const url = URL.createObjectURL(f);
+      img.onload = () => { const c = document.createElement('canvas'); const sz = 300, sc = Math.min(sz / img.width, sz / img.height); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); st.logo = c.toDataURL('image/png'); URL.revokeObjectURL(url); save(); loadLogo(); prev(); toast('Logótipo actualizado.'); };
+      img.onerror = () => toast('Não foi possível abrir a imagem.');
+      img.src = url;
+    };
+    $('#sv').onclick = () => { st.org = $('#o').value.trim(); st.org2 = $('#o2').value.trim(); st.responsavel = $('#r').value.trim(); st.minimo = Math.max(0, Math.min(100, +$('#m').value || 0)); st.justCount = $('#j').checked; save(); toast('Definições guardadas.'); };
     $$('[data-t]', v).forEach(b => b.onclick = () => { st.theme = b.dataset.t; save(); route(); });
     $('#ex').onclick = () => saveFile('presencas-copia-' + today() + '.json', new Blob([JSON.stringify({ app: 'Presencas', version: 1, data: S })], { type: 'application/json' }), 'application/json');
     $('#im').onclick = () => $('#imf').click();
