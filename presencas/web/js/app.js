@@ -83,6 +83,12 @@
     S.settings.funcoes = base;
     save();
   }
+  // Classe de cada função: Clérigos ou Leigos
+  if (!S.settings.funcClasse) {
+    S.settings.funcClasse = {};
+    (S.settings.funcoes || []).forEach(f => { S.settings.funcClasse[f] = /^(reverend|pastor|pastora|bispo|superintendente)/i.test(f) ? 'Clérigo' : 'Leigo'; });
+    save();
+  }
   // Nome definitivo da formação (para quem já tinha a versão com o nome provisório)
   if (!S.renomeFe) {
     S.trainings.forEach(t => { if (t.nome === 'Formação 2026') t.nome = 'A Fé vem pelo ouvir'; });
@@ -312,7 +318,7 @@
     const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     box.innerHTML = '<div class="sec"><h3>Participantes</h3><span><button id="ef">Funções</button> <button id="ap">+ Adicionar</button></span></div>' + (ps.length ? '<div class="list">' + ps.map(p => {
       const c = personStats(t, p.id);
-      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc(p.funcao || '') + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
+      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc([p.funcao, classeDe(p) ? CLASSES_PL[classeDe(p)] : ''].filter(Boolean).join(' · ')) + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
         (c.taxa != null ? '<span class="chip ' + (c.apto ? 'ok' : 'bad') + '">' + c.taxa + '%</span>' : '') + '</button>';
     }).join('') + '</div>' : '<div class="card empty">' + icon('users') + '<p>Adicione os participantes desta formação.</p></div>');
     bind(box);
@@ -425,7 +431,7 @@
   function reportsTab(box, t) {
     const done = sessionsDone(t);
     box.innerHTML = '<div class="sec"><h3>Relatórios em PDF</h3></div><div class="list">' +
-      '<button class="li" id="r0">' + icon('users') + '<span class="grow"><b class="small">Lista de membros inscritos e função</b><br><span class="tiny muted">Ordenada por função, com resumo</span></span></button>' +
+      '<button class="li" id="r0">' + icon('users') + '<span class="grow"><b class="small">Lista de membros inscritos e função</b><br><span class="tiny muted">Dividida em clérigos e leigos, com resumo</span></span></button>' +
       '<button class="li" id="r1">' + icon('pdf') + '<span class="grow"><b class="small">Relatório completo da formação</b><br><span class="tiny muted">Dados, sessões, mapa de presenças e assiduidade de cada participante</span></span></button>' +
       '<button class="li" id="r2">' + icon('check') + '<span class="grow"><b class="small">Lista de aptos e não aptos</b><br><span class="tiny muted">Segundo a assiduidade mínima de ' + (t.minimo || S.settings.minimo) + '%</span></span></button>' +
       '<button class="li" id="r3">' + icon('cal') + '<span class="grow"><b class="small">Folha de presenças de uma sessão</b><br><span class="tiny muted">Com coluna para assinaturas</span></span></button>' +
@@ -464,22 +470,33 @@
   }
   loadLogo();
   const funcList = () => S.settings.funcoes || [];
+  const CLASSES = ['Clérigo', 'Leigo'];
+  const CLASSES_PL = { 'Clérigo': 'Clérigos', 'Leigo': 'Leigos' };
+  function classeDe(p) {
+    if (!p.funcao) return null;
+    const m = S.settings.funcClasse || {};
+    const k = Object.keys(m).find(f => f.toLowerCase() === p.funcao.toLowerCase());
+    return k ? m[k] : null;
+  }
   function funcSelect(attr, cur) {
     const list = funcList().slice();
     if (cur && !list.some(f => f.toLowerCase() === cur.toLowerCase())) list.push(cur);
     return '<select class="in" ' + attr + '><option value="">— sem função —</option>' + list.map(f => '<option ' + (cur && f.toLowerCase() === cur.toLowerCase() ? 'selected' : '') + '>' + esc(f) + '</option>').join('') + '</select>';
   }
   function manageFunctions(after) {
-    sheet('<h3>Lista de funções</h3><p class="small muted">Acrescente, retire, mude o nome ou a ordem. A ordem é usada na lista de inscritos.</p><div id="fl" class="list mt"></div>' +
-      '<div class="row mt"><input class="in" id="fn" placeholder="Nova função (ex.: Presbítero)"><button class="btn sm" id="fa" style="flex:none">Acrescentar</button></div>' +
+    sheet('<h3>Lista de funções</h3><p class="small muted">Acrescente, retire, mude o nome ou a ordem. Toque na etiqueta Clérigos/Leigos para mudar a classe da função. A ordem é usada na lista de inscritos.</p><div id="fl" class="list mt"></div>' +
+      '<div class="row mt"><input class="in" id="fn" placeholder="Nova função (ex.: Presbítero)"><select class="in" id="fc" style="flex:none;width:auto"><option value="Leigo">Leigos</option><option value="Clérigo">Clérigos</option></select></div><button class="btn sm block mt" id="fa">Acrescentar função</button>' +
       '<button class="btn block mt" data-close>Concluído</button>', (el, close) => {
       const draw = () => {
         const fs = funcList();
         $('#fl', el).innerHTML = fs.length ? fs.map((f, i) => {
           const n = S.people.filter(p => (p.funcao || '').toLowerCase() === f.toLowerCase()).length;
-          return '<div class="li" style="cursor:default"><span class="grow small"><b>' + esc(f) + '</b><br><span class="tiny muted">' + n + (n === 1 ? ' pessoa' : ' pessoas') + '</span></span>' +
+          const cl = (S.settings.funcClasse || {})[f] || 'Leigo';
+          return '<div class="li" style="cursor:default;flex-wrap:wrap"><span class="grow small"><b>' + esc(f) + '</b><br><span class="tiny muted">' + n + (n === 1 ? ' pessoa' : ' pessoas') + '</span></span>' +
+            '<button class="chip ' + (cl === 'Clérigo' ? 'gold' : 'ok') + '" data-cl="' + i + '" style="border:0;cursor:pointer" aria-label="Mudar classe">' + CLASSES_PL[cl] + ' ⇄</button>' +
             '<button class="btn ghost sm" data-up="' + i + '" aria-label="Subir" ' + (i ? '' : 'disabled') + '>↑</button><button class="btn ghost sm" data-rn="' + i + '">Mudar</button><button class="btn danger sm" data-rm="' + i + '">Retirar</button></div>';
         }).join('') : '<div class="empty small">Ainda não há funções.</div>';
+        $$('[data-cl]', el).forEach(b => b.onclick = () => { const f = S.settings.funcoes[+b.dataset.cl]; S.settings.funcClasse = S.settings.funcClasse || {}; S.settings.funcClasse[f] = ((S.settings.funcClasse[f] || 'Leigo') === 'Clérigo') ? 'Leigo' : 'Clérigo'; save(); draw(); });
         $$('[data-up]', el).forEach(b => b.onclick = () => { const i = +b.dataset.up; const a = S.settings.funcoes; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); draw(); });
         $$('[data-rn]', el).forEach(b => b.onclick = () => {
           const i = +b.dataset.rn, old = S.settings.funcoes[i];
@@ -489,6 +506,7 @@
               if (!nv) return toast('Escreva o nome da função.');
               if (funcList().some((f, k) => k !== i && f.toLowerCase() === nv.toLowerCase())) return toast('Essa função já existe.');
               S.settings.funcoes[i] = nv;
+              if (S.settings.funcClasse) { S.settings.funcClasse[nv] = S.settings.funcClasse[old] || 'Leigo'; delete S.settings.funcClasse[old]; }
               S.people.forEach(p => { if ((p.funcao || '').toLowerCase() === old.toLowerCase()) p.funcao = nv; });
               save(); c2(); draw(); toast('Nome alterado também nas pessoas com esta função.');
             };
@@ -499,6 +517,7 @@
           const n = S.people.filter(p => (p.funcao || '').toLowerCase() === f.toLowerCase()).length;
           if (!await confirmBox('Retirar função', 'A função «' + f + '» sai da lista.' + (n ? ' As ' + n + ' pessoa(s) que a têm ficam sem função.' : ''), 'Retirar')) return;
           S.settings.funcoes.splice(i, 1);
+          if (S.settings.funcClasse) delete S.settings.funcClasse[f];
           S.people.forEach(p => { if ((p.funcao || '').toLowerCase() === f.toLowerCase()) p.funcao = ''; });
           save(); draw();
         });
@@ -507,7 +526,7 @@
         const nv = $('#fn', el).value.trim();
         if (!nv) return toast('Escreva o nome da função.');
         if (funcList().some(f => f.toLowerCase() === nv.toLowerCase())) return toast('Essa função já existe.');
-        S.settings.funcoes.push(nv); save(); $('#fn', el).value = ''; draw();
+        S.settings.funcoes.push(nv); S.settings.funcClasse = S.settings.funcClasse || {}; S.settings.funcClasse[nv] = $('#fc', el).value; save(); $('#fn', el).value = ''; draw();
       };
       draw();
       const obs = new MutationObserver(() => { if (!document.body.contains(el)) { obs.disconnect(); after && after(); } });
@@ -635,13 +654,26 @@
     let y = header(doc, 'Lista de membros inscritos', t);
     y = info(doc, y, [['Período', [fmtD(t.inicio), fmtD(t.fim)].filter(Boolean).join(' a ')], ['Local', t.local], ['Formador(es)', t.formadores], ['Total de inscritos', t.participantes.length]]);
     const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => funcRank(a) - funcRank(b) || a.nome.localeCompare(b.nome, 'pt'));
-    doc.autoTable(Object.assign({}, tableStyle, { startY: y, head: [['N.º', 'Nome', 'Função', 'Contacto']],
-      body: ps.map((p, i) => [i + 1, p.nome, p.funcao || '-', p.tel || '']), columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 90 }, 2: { cellWidth: 45 } } }));
+    const grupos = [['Clérigos', ps.filter(p => classeDe(p) === 'Clérigo')], ['Leigos', ps.filter(p => classeDe(p) === 'Leigo')], ['Sem função indicada', ps.filter(p => !classeDe(p))]].filter(g => g[1].length);
+    let n = 0;
+    grupos.forEach(([titulo, lista]) => {
+      if (y > 255) { doc.addPage(); y = 20; }
+      doc.setFillColor(201, 151, 59); doc.rect(14, y, 182, 7, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
+      doc.text(pdfSafe(titulo.toUpperCase() + ' (' + lista.length + ')'), 17, y + 5);
+      doc.setTextColor(23, 38, 59);
+      doc.autoTable(Object.assign({}, tableStyle, { startY: y + 7, head: [['N.º', 'Nome', 'Função', 'Contacto']],
+        body: lista.map(p => [++n, p.nome, p.funcao || '-', p.tel || '']), columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 90 }, 2: { cellWidth: 45 } } }));
+      y = doc.lastAutoTable.finalY + 6;
+    });
     const cont = {};
     ps.forEach(p => { const f = p.funcao || 'Sem função indicada'; cont[f] = (cont[f] || 0) + 1; });
-    let yy = doc.lastAutoTable.finalY + 7;
-    doc.setFontSize(9.5); doc.setFont('helvetica', 'bold'); doc.text('Resumo por função:', 14, yy); doc.setFont('helvetica', 'normal');
-    doc.text(pdfSafe(Object.entries(cont).map(([f, n]) => f + ': ' + n).join('   |   ')), 50, yy);
+    let yy = y + 2;
+    if (yy > 250) { doc.addPage(); yy = 20; }
+    doc.setFontSize(9.5); doc.setFont('helvetica', 'bold'); doc.text('Resumo por classe:', 14, yy); doc.setFont('helvetica', 'normal');
+    doc.text(pdfSafe(grupos.map(([g, l]) => g + ': ' + l.length).join('   |   ') + '   |   Total: ' + ps.length), 52, yy);
+    yy += 6; doc.setFont('helvetica', 'bold'); doc.text('Resumo por função:', 14, yy); doc.setFont('helvetica', 'normal');
+    doc.text(doc.splitTextToSize(pdfSafe(Object.entries(cont).map(([f, k]) => f + ': ' + k).join('   |   ')), 144), 52, yy);
     yy += 22; doc.line(120, yy, 196, yy); doc.setFontSize(9); doc.text(pdfSafe(S.settings.responsavel || 'O(A) Responsável'), 158, yy + 5, { align: 'center' });
     out(doc, 'Inscritos ' + t.nome);
   }
