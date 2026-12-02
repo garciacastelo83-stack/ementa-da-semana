@@ -36,9 +36,15 @@
       if (!p) { p = { id: uid(), nome: n, tel: '', email: '', grupo: '', funcao: /^(Rev|Pr)\./.test(n) ? (n.startsWith('Rev') ? 'Reverendo' : 'Pastor') : '' }; S.people.push(p); }
       return p.id;
     });
-    S.trainings.unshift({ id: uid(), nome: 'Formação 2026', tipo: 'Igreja', org: S.settings.org || '', local: '', formadores: '', descricao: '',
+    S.trainings.unshift({ id: uid(), nome: 'A Fé vem pelo ouvir', tipo: 'Igreja', org: S.settings.org || '', local: '', formadores: '', descricao: '',
       inicio: new Date().toISOString().slice(0, 10), fim: '', carga: '', minimo: S.settings.minimo || 75, participantes: ids, sessoes: [], arquivada: false });
     S.seedFormacao20261202 = true;
+    save();
+  }
+  // Nome definitivo da formação (para quem já tinha a versão com o nome provisório)
+  if (!S.renomeFe) {
+    S.trainings.forEach(t => { if (t.nome === 'Formação 2026') t.nome = 'A Fé vem pelo ouvir'; });
+    S.renomeFe = true;
     save();
   }
   function load() {

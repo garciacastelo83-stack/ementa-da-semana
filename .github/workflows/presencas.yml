@@ -36,6 +36,8 @@ jobs:
         run: |
           cp presencas/android/app/build/outputs/apk/debug/app-debug.apk "Presencas-1.0.${{ github.run_number }}.apk"
           unzip -l Presencas-*.apk | grep -E "assets/(index.html|js/app.js|vendor/jspdf)"
+          # a assinatura tem de ser sempre a mesma para as actualizações funcionarem
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs Presencas-*.apk | grep -i "SHA-256" 
       - name: Publicar na página de Releases
         uses: softprops/action-gh-release@v2
         with:
