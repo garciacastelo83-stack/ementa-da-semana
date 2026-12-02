@@ -1,0 +1,16 @@
+A Célula: Unidade Básica da Vida
+
+1. Introdução
+A célula é a unidade estrutural e funcional de todos os seres vivos. Todos os organismos conhecidos são formados por uma ou mais células. A teoria celular afirma que todas as células provêm de células preexistentes.
+
+2. Tipos de células
+As células procariontes são células sem núcleo individualizado, em que o material genético se encontra disperso no citoplasma. As bactérias são exemplos de organismos procariontes. As células eucariontes são células com núcleo delimitado por um invólucro nuclear. Por exemplo, as células animais e as células vegetais são células eucariontes.
+A principal diferença entre células procariontes e células eucariontes é a presença de núcleo individualizado.
+
+3. Organelos celulares
+A membrana plasmática consiste numa estrutura fina que separa a célula do meio exterior e controla as trocas de substâncias. O núcleo contém o material genético e controla a actividade da célula. As mitocôndrias são organelos responsáveis pela respiração celular, que produz energia na forma de ATP. Os cloroplastos são organelos presentes nas células vegetais onde ocorre a fotossíntese.
+A fotossíntese permite a produção de glicose a partir de dióxido de carbono e água. A equação geral da fotossíntese é 6CO2 + 6H2O → C6H12O6 + 6O2.
+A falta de oxigénio provoca a diminuição da respiração celular nas mitocôndrias.
+
+4. Conclusão
+Em suma, a célula é a base de toda a vida e os organelos celulares trabalham em conjunto para manter o funcionamento da célula. A respiração celular e a fotossíntese são processos complementares.
