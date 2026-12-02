@@ -22,7 +22,7 @@
 
   // ---------- dados ----------
   // Lista inicial de participantes (actualização de 02/12/2026): acrescentada uma única vez, sem duplicar nomes já existentes
-  const SEED_NAMES = ["Rev. Bartolomeu Dias Sapalo", "Pr. Suzana Sapalo", "Pr. José Molimo", "Pr. Celestino Lava", "Pr. Serafim Martins", "Rev. Osvaldo Machado", "Rev. Luís Sebastião", "Pedro Cauende", "Maria Milagre Cauende", "Conceição Machado", "Filipe Kunga", "Madalena Feijó", "Celeste Feijó", "Celma Feijó", "Hilário Chily", "Rosa Chily", "Nhinguica Buanha", "José da Silva", "Armando Martins", "Tchissola Buanha", "Rosário Buanha"];
+  const SEED_NAMES = ["Rev. Bartolomeu Dias Sapalo", "Pr. Suzana Sapalo", "Pr. José Molimo", "Pr. Celestino Lava", "Pr. Serafim Martins", "Rev. Osvaldo Machado", "Rev. Luís Sebastião", "Pedro Cauende", "Maria Milagre Cauende", "Conceição Machado", "Filipe Kunga", "Madalena Feijó", "Celeste Feijó", "Celma Feijó", "Hilário Shili", "Rosa Shili", "Nhinguica Buanha", "José da Silva", "Armando Martins", "Tchissola Buanha", "Rosário Buanha"];
   let S = load();
   if (!S.seed20261202) {
     SEED_NAMES.forEach(n => { if (!S.people.some(p => p.nome.toLowerCase() === n.toLowerCase())) S.people.push({ id: uid(), nome: n, tel: '', email: '', grupo: '', funcao: /^(Rev|Pr)\./.test(n) ? (n.startsWith('Rev') ? 'Reverendo' : 'Pastor') : '' }); });
@@ -48,6 +48,32 @@
     if (!S.settings.logo) S.settings.logo = 'padrao';
     S.trainings.forEach(t => { if (t.nome === 'A Fé vem pelo ouvir' || t.nome === 'Formação 2026') { t.promotor = t.promotor || 'Comissão de Evangelismo, Multiplicação de Igrejas, Mobilização Missional e Respostas a Desastres'; t.org = ''; t.formadores = t.formadores || 'Sociedade Bíblica de Angola'; } });
     S.timbre20261202 = true;
+    save();
+  }
+  // Lista completa de formandos (folha de presenças de 02/12/2026): junta os que faltam à formação
+  // «Fé vem pelo ouvir», sem duplicar (compara sem títulos, acentos nem maiúsculas) e sem alterar o que já existe.
+  const LISTA_29 = ['Armando Martins', 'Bartolomeu Dias Sapalo', 'Carla de Oliveira', 'Celeste Feijó', 'Celestino Lava', 'Celma Feijó', 'Conceição Machado',
+    'Dorivaldo Francisco', 'Filipe Kunga', 'Garcia Pedro Castelo Francisco', 'Helena de Oliveira', 'Hilário Shili', 'José da Silva', 'José Molimo',
+    'Luís Sebastião', 'Madalena Feijó', 'Manuel Pedro Castelo Francisco', 'Maria Milagre Cauende', 'Nhinguica Buanha', 'Olímpio de Oliveira',
+    'Osvaldo Machado', 'Pedro Cauende', 'Preciosa Francisco', 'Rosa Shili', 'Rosário Buanha', 'Serafim Martins', 'Silva Pedro Francisco',
+    'Suzana Sapalo', 'Tchissola Buanha'];
+  const FUNCOES = { 'bartolomeu dias sapalo': 'Reverendo', 'osvaldo machado': 'Reverendo', 'luis sebastiao': 'Reverendo',
+    'suzana sapalo': 'Pastor', 'jose molimo': 'Pastor', 'celestino lava': 'Pastor', 'serafim martins': 'Pastor' };
+  const chave = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^(rev|pr|pra|pastor|pastora|reverendo|reverenda)\.?\s+/, '').replace(/chily/g, 'shili').replace(/\s+/g, ' ').trim();
+  if (!S.lista29) {
+    let t = S.trainings.find(x => chave(x.nome).replace(/^a /, '') === 'fe vem pelo ouvir');
+    if (!t) { t = { id: uid(), nome: 'A Fé vem pelo ouvir', tipo: 'Igreja', org: '', local: '', formadores: 'Sociedade Bíblica de Angola', descricao: '', inicio: new Date().toISOString().slice(0, 10), fim: '', carga: '', minimo: S.settings.minimo || 75, participantes: [], sessoes: [], arquivada: false }; S.trainings.unshift(t); }
+    LISTA_29.forEach(n => {
+      let p = S.people.find(x => chave(x.nome) === chave(n));
+      if (!p) { p = { id: uid(), nome: n, tel: '', email: '', grupo: '', funcao: '' }; S.people.push(p); }
+      if (!p.funcao && FUNCOES[chave(n)]) p.funcao = FUNCOES[chave(n)];
+      if (!t.participantes.includes(p.id)) t.participantes.push(p.id);
+    });
+    if (!t.promotor) t.promotor = 'Comissão de Evangelismo, Multiplicação de Igrejas, Mobilização Missional e Respostas a Desastres';
+    S.settings.org = 'IGREJA METODISTA GLOBAL';
+    S.settings.org2 = 'CONFERÊNCIA ANUAL DE ANGOLA';
+    if (S.settings.logo == null) S.settings.logo = 'padrao';
+    S.lista29 = true;
     save();
   }
   // Nome definitivo da formação (para quem já tinha a versão com o nome provisório)
@@ -249,9 +275,9 @@
     const draw = () => {
       const box = $('#rl'); if (!box) return;
       const ql = q.toLowerCase();
-      box.innerHTML = people().filter(p => !ql || (p.nome + ' ' + (p.grupo || '')).toLowerCase().includes(ql)).map(p => {
+      box.innerHTML = people().filter(p => !ql || (p.nome + ' ' + (p.funcao || '')).toLowerCase().includes(ql)).map(p => {
         const m = (s.presencas[p.id] || {}).s, obs = (s.presencas[p.id] || {}).obs;
-        return '<div class="li" style="cursor:default"><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted ell">' + esc(p.grupo || '') + (obs ? ' · ' + esc(obs) : '') + '</span></span><span class="marks">' +
+        return '<div class="li" style="cursor:default"><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted ell">' + esc(p.funcao || '') + (obs ? ' · ' + esc(obs) : '') + '</span></span><span class="marks">' +
           Object.keys(MARKS).map(k => '<button class="mk ' + k + (m === k ? ' on' : '') + '" data-p="' + p.id + '" data-m="' + k + '" aria-label="' + MARKS[k] + '">' + k + '</button>').join('') + '</span></div>';
       }).join('') || '<div class="empty small">Nenhum participante encontrado.</div>';
       $$('[data-m]', box).forEach(b => {
@@ -279,7 +305,7 @@
     const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     box.innerHTML = '<div class="sec"><h3>Participantes</h3><span><button id="ef">Funções</button> <button id="ap">+ Adicionar</button></span></div>' + (ps.length ? '<div class="list">' + ps.map(p => {
       const c = personStats(t, p.id);
-      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc([p.funcao, p.grupo].filter(Boolean).join(' · ')) + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
+      return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc(p.funcao || '') + (c.n ? ' · ' + (c.P + c.A) + '/' + c.n + ' presenças' : '') + '</span></span>' +
         (c.taxa != null ? '<span class="chip ' + (c.apto ? 'ok' : 'bad') + '">' + c.taxa + '%</span>' : '') + '</button>';
     }).join('') + '</div>' : '<div class="card empty">' + icon('users') + '<p>Adicione os participantes desta formação.</p></div>');
     bind(box);
@@ -303,7 +329,7 @@
           $('#am', el).innerHTML = others.length ? '<div class="search">' + icon('search') + '<input class="in" id="aq" placeholder="Procurar…"></div><div id="al" class="mt" style="max-height:45vh;overflow:auto"></div><button class="btn block mt" id="aok">Adicionar seleccionados</button>' : '<p class="muted small">Todas as pessoas registadas já estão nesta formação. Use «Nova pessoa» ou «Colar lista».</p>';
           if (!others.length) return;
           const sel = new Set();
-          const draw = q => { $('#al', el).innerHTML = others.filter(p => !q || p.nome.toLowerCase().includes(q.toLowerCase())).map(p => '<label class="check"><input type="checkbox" value="' + p.id + '" ' + (sel.has(p.id) ? 'checked' : '') + '><span>' + esc(p.nome) + ' <span class="tiny muted">' + esc(p.grupo || '') + '</span></span></label>').join(''); $$('input', $('#al', el)).forEach(c => c.onchange = () => c.checked ? sel.add(c.value) : sel.delete(c.value)); };
+          const draw = q => { $('#al', el).innerHTML = others.filter(p => !q || p.nome.toLowerCase().includes(q.toLowerCase())).map(p => '<label class="check"><input type="checkbox" value="' + p.id + '" ' + (sel.has(p.id) ? 'checked' : '') + '><span>' + esc(p.nome) + ' <span class="tiny muted">' + esc(p.funcao || '') + '</span></span></label>').join(''); $$('input', $('#al', el)).forEach(c => c.onchange = () => c.checked ? sel.add(c.value) : sel.delete(c.value)); };
           draw(''); $('#aq', el).oninput = e => draw(e.target.value);
           $('#aok', el).onclick = () => { if (!sel.size) return toast('Seleccione pelo menos uma pessoa.'); t.participantes.push(...sel); done(); toast(sel.size + ' participante(s) adicionado(s).'); };
         },
@@ -312,14 +338,14 @@
           $('#aok', el).onclick = () => { const p = readPerson(el, {}); if (!p) return; p.id = uid(); S.people.push(p); t.participantes.push(p.id); done(); toast(p.nome + ' adicionado(a).'); };
         },
         colar() {
-          $('#am', el).innerHTML = '<p class="small muted">Uma pessoa por linha. Pode acrescentar telefone e grupo separados por ponto e vírgula:<br><i>Maria João; 923 000 000; Jovens</i></p><textarea class="in" id="pasteList" style="min-height:170px"></textarea><button class="btn block mt" id="aok">Importar</button>';
+          $('#am', el).innerHTML = '<p class="small muted">Uma pessoa por linha. Pode acrescentar o telefone a seguir a um ponto e vírgula:<br><i>Maria João; 923 000 000</i></p><textarea class="in" id="pasteList" style="min-height:170px"></textarea><button class="btn block mt" id="aok">Importar</button>';
           $('#aok', el).onclick = () => {
             let n = 0, dup = 0;
             $('#pasteList', el).value.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
-              const [nome, tel, grupo] = l.split(/[;\t]/).map(x => (x || '').trim());
+              const [nome, tel] = l.split(/[;\t]/).map(x => (x || '').trim());
               if (!nome) return;
               let p = S.people.find(x => x.nome.toLowerCase() === nome.toLowerCase());
-              if (!p) { p = { id: uid(), nome, tel: tel || '', email: '', grupo: grupo || '', funcao: '' }; S.people.push(p); }
+              if (!p) { p = { id: uid(), nome, tel: tel || '', email: '', grupo: '', funcao: '' }; S.people.push(p); }
               if (t.participantes.includes(p.id)) dup++; else { t.participantes.push(p.id); n++; }
             });
             if (!n && !dup) return toast('Não foram encontrados nomes.');
@@ -334,22 +360,22 @@
   function personForm(p) {
     return '<label class="f">Nome completo</label><input class="in" id="pN" value="' + esc(p.nome || '') + '">' +
       '<div class="g2"><div><label class="f">Telefone</label><input class="in" id="pT" type="tel" value="' + esc(p.tel || '') + '"></div><div><label class="f">E-mail</label><input class="in" id="pE" type="email" value="' + esc(p.email || '') + '"></div>' +
-      '<div><label class="f">Grupo / departamento / igreja</label><input class="in" id="pG" list="dlG" value="' + esc(p.grupo || '') + '"><datalist id="dlG">' + Array.from(new Set(S.people.map(x => x.grupo).filter(Boolean))).map(g => '<option value="' + esc(g) + '">').join('') + '</datalist></div><div><label class="f">Função</label><input class="in" id="pF" value="' + esc(p.funcao || '') + '"></div></div>';
+      '<div><label class="f">Função</label><input class="in" id="pF" list="dlF2" value="' + esc(p.funcao || '') + '"><datalist id="dlF2">' + ['Reverendo', 'Pastor', 'Evangelista', 'Diácono', 'Líder', 'Missionário', 'Membro'].map(f => '<option value="' + f + '">').join('') + '</datalist></div></div>';
   }
   function readPerson(el, p) {
     const nome = $('#pN', el).value.trim();
     if (!nome) { toast('Indique o nome.'); return null; }
-    return Object.assign(p, { nome, tel: $('#pT', el).value.trim(), email: $('#pE', el).value.trim(), grupo: $('#pG', el).value.trim(), funcao: $('#pF', el).value.trim() });
+    return Object.assign(p, { nome, tel: $('#pT', el).value.trim(), email: $('#pE', el).value.trim(), funcao: $('#pF', el).value.trim() });
   }
 
   // ---------- pessoas ----------
   function peopleView(v) {
     let q = '';
-    v.innerHTML = '<div class="screen"><div class="row"><h1 class="grow">Pessoas</h1><button class="btn sm gold" id="np">' + icon('plus') + 'Pessoa</button></div><div class="search mt">' + icon('search') + '<input class="in" id="q" placeholder="Procurar por nome ou grupo…"></div><div id="pl" class="mt"></div></div>';
+    v.innerHTML = '<div class="screen"><div class="row"><h1 class="grow">Pessoas</h1><button class="btn sm gold" id="np">' + icon('plus') + 'Pessoa</button></div><div class="search mt">' + icon('search') + '<input class="in" id="q" placeholder="Procurar por nome ou função…"></div><div id="pl" class="mt"></div></div>';
     const draw = () => {
       const ql = q.toLowerCase();
-      const ps = S.people.filter(p => !ql || (p.nome + ' ' + p.grupo + ' ' + p.tel).toLowerCase().includes(ql)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-      $('#pl').innerHTML = ps.length ? '<div class="list">' + ps.map(p => { const n = S.trainings.filter(t => t.participantes.includes(p.id)).length; return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc([p.grupo, p.tel].filter(Boolean).join(' · ')) + '</span></span><span class="chip">' + n + ' form.</span></button>'; }).join('') + '</div>'
+      const ps = S.people.filter(p => !ql || (p.nome + ' ' + (p.funcao || '') + ' ' + p.tel).toLowerCase().includes(ql)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+      $('#pl').innerHTML = ps.length ? '<div class="list">' + ps.map(p => { const n = S.trainings.filter(t => t.participantes.includes(p.id)).length; return '<button class="li" data-go="#/p/' + p.id + '"><span class="av" style="background:' + colorFor(p.nome) + '">' + esc(p.nome[0]) + '</span><span class="grow"><b class="ell small">' + esc(p.nome) + '</b><span class="tiny muted">' + esc([p.funcao, p.tel].filter(Boolean).join(' · ')) + '</span></span><span class="chip">' + n + ' form.</span></button>'; }).join('') + '</div>'
         : '<div class="card empty">' + icon('users') + '<p>' + (S.people.length ? 'Ninguém corresponde à pesquisa.' : 'Ainda não há pessoas registadas.') + '</p></div>';
       bind($('#pl'));
     };
@@ -361,7 +387,7 @@
   }
   function personView(v, p) {
     const ts = S.trainings.filter(t => t.participantes.includes(p.id));
-    v.innerHTML = top(p.nome, [p.grupo, p.funcao].filter(Boolean).join(' · '), '#/pessoas', '<button class="ib" id="eP" aria-label="Editar">' + icon('edit') + '</button>') + '<div class="screen" style="padding-top:4px">' +
+    v.innerHTML = top(p.nome, p.funcao || '', '#/pessoas', '<button class="ib" id="eP" aria-label="Editar">' + icon('edit') + '</button>') + '<div class="screen" style="padding-top:4px">' +
       '<div class="card small">' + (p.tel ? '<div>📞 <a href="tel:' + esc(p.tel.replace(/\s/g, '')) + '">' + esc(p.tel) + '</a></div>' : '') + (p.email ? '<div>✉ ' + esc(p.email) + '</div>' : '') + (!p.tel && !p.email ? '<span class="muted">Sem contactos registados.</span>' : '') + '</div>' +
       '<div class="sec"><h3>Formações</h3></div>' + (ts.length ? ts.map(t => {
         const c = personStats(t, p.id);
@@ -496,9 +522,9 @@
     let y = header(doc, blank ? 'Folha de presenças (assinaturas)' : 'Folha de presenças', t);
     y = info(doc, y, [['Sessão', s.tema || '-'], ['Data', fmtD(s.data) + (s.hora ? ', ' + s.hora : '')], ['Formador', s.formador], ['Local', t.local], ['Duração', s.duracao ? s.duracao + ' h' : '']]);
     const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    const body = ps.map((p, i) => blank ? [i + 1, p.nome, p.grupo || '', ''] : [i + 1, p.nome, p.grupo || '', MARKS[(s.presencas[p.id] || {}).s] || 'Por registar', (s.presencas[p.id] || {}).obs || '', '']);
+    const body = ps.map((p, i) => blank ? [i + 1, p.nome, p.funcao || '', ''] : [i + 1, p.nome, p.funcao || '', MARKS[(s.presencas[p.id] || {}).s] || 'Por registar', (s.presencas[p.id] || {}).obs || '', '']);
     doc.autoTable(Object.assign({}, tableStyle, {
-      startY: y, head: [blank ? ['N.º', 'Nome', 'Grupo', 'Assinatura'] : ['N.º', 'Nome', 'Grupo', 'Estado', 'Observação', 'Assinatura']], body,
+      startY: y, head: [blank ? ['N.º', 'Nome', 'Função', 'Assinatura'] : ['N.º', 'Nome', 'Função', 'Estado', 'Observação', 'Assinatura']], body,
       columnStyles: blank ? { 0: { cellWidth: 10 }, 3: { cellWidth: 60, minCellHeight: 9 } } : { 0: { cellWidth: 10 }, 3: { cellWidth: 26 }, 5: { cellWidth: 38, minCellHeight: 8 } },
       didParseCell: d => { if (!blank && d.section === 'body' && d.column.index === 3) { const k = (s.presencas[ps[d.row.index].id] || {}).s; if (k) { d.cell.styles.textColor = markColor[k]; d.cell.styles.fontStyle = 'bold'; } } }
     }));
@@ -551,8 +577,8 @@
     let y = header(doc, 'Lista de membros inscritos', t);
     y = info(doc, y, [['Período', [fmtD(t.inicio), fmtD(t.fim)].filter(Boolean).join(' a ')], ['Local', t.local], ['Formador(es)', t.formadores], ['Total de inscritos', t.participantes.length]]);
     const ps = t.participantes.map(person).filter(Boolean).sort((a, b) => funcRank(a) - funcRank(b) || a.nome.localeCompare(b.nome, 'pt'));
-    doc.autoTable(Object.assign({}, tableStyle, { startY: y, head: [['N.º', 'Nome', 'Função', 'Grupo / ministério', 'Contacto']],
-      body: ps.map((p, i) => [i + 1, p.nome, p.funcao || '-', p.grupo || '', p.tel || '']), columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 68 }, 2: { cellWidth: 34 } } }));
+    doc.autoTable(Object.assign({}, tableStyle, { startY: y, head: [['N.º', 'Nome', 'Função', 'Contacto']],
+      body: ps.map((p, i) => [i + 1, p.nome, p.funcao || '-', p.tel || '']), columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 1: { cellWidth: 90 }, 2: { cellWidth: 45 } } }));
     const cont = {};
     ps.forEach(p => { const f = p.funcao || 'Sem função indicada'; cont[f] = (cont[f] || 0) + 1; });
     let yy = doc.lastAutoTable.finalY + 7;
@@ -569,7 +595,7 @@
     const rows = t.participantes.map(person).filter(Boolean).map(p => ({ p, c: personStats(t, p.id) })).sort((a, b) => a.p.nome.localeCompare(b.p.nome, 'pt'));
     [['Aptos', rows.filter(r => r.c.apto)], ['Não aptos', rows.filter(r => !r.c.apto)]].forEach(([title, list]) => {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(pdfSafe(title + ' (' + list.length + ')'), 14, y + 4);
-      doc.autoTable(Object.assign({}, tableStyle, { startY: y + 7, head: [['N.º', 'Nome', 'Grupo', 'Presenças', 'Assiduidade']], body: list.map((r, i) => [i + 1, r.p.nome, r.p.grupo || '', (r.c.P + r.c.A) + '/' + r.c.n, r.c.taxa != null ? r.c.taxa + '%' : '-']) }));
+      doc.autoTable(Object.assign({}, tableStyle, { startY: y + 7, head: [['N.º', 'Nome', 'Função', 'Presenças', 'Assiduidade']], body: list.map((r, i) => [i + 1, r.p.nome, r.p.funcao || '', (r.c.P + r.c.A) + '/' + r.c.n, r.c.taxa != null ? r.c.taxa + '%' : '-']) }));
       y = doc.lastAutoTable.finalY + 8;
     });
     out(doc, 'Aptos ' + t.nome);
@@ -578,7 +604,7 @@
     const doc = newDoc();
     let y = header(doc, 'Ficha individual de assiduidade', t);
     const c = personStats(t, p.id);
-    y = info(doc, y, [['Nome', p.nome], ['Grupo', p.grupo], ['Função', p.funcao], ['Telefone', p.tel], ['Assiduidade', c.taxa != null ? c.taxa + '% (' + (c.apto ? 'apto' : 'não apto') + ')' : 'sem registos'], ['Horas frequentadas', c.horas ? c.horas + ' h' : '']]);
+    y = info(doc, y, [['Nome', p.nome], ['Função', p.funcao], ['Telefone', p.tel], ['Assiduidade', c.taxa != null ? c.taxa + '% (' + (c.apto ? 'apto' : 'não apto') + ')' : 'sem registos'], ['Horas frequentadas', c.horas ? c.horas + ' h' : '']]);
     const done = sessionsDone(t);
     doc.autoTable(Object.assign({}, tableStyle, { startY: y, head: [['Data', 'Sessão', 'Estado', 'Observação']],
       body: done.map(s => [fmtD(s.data), s.tema || 'Sessão', MARKS[(s.presencas[p.id] || {}).s || 'F'], (s.presencas[p.id] || {}).obs || '']),
@@ -618,10 +644,10 @@
   function csv(t) {
     const done = sessionsDone(t);
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const rows = [['Nome', 'Grupo', 'Telefone'].concat(done.map(s => fmtD(s.data) + ' ' + (s.tema || ''))).concat(['Presenças', 'Atrasos', 'Justificadas', 'Faltas', 'Assiduidade %', 'Situação'])];
+    const rows = [['Nome', 'Função', 'Telefone'].concat(done.map(s => fmtD(s.data) + ' ' + (s.tema || ''))).concat(['Presenças', 'Atrasos', 'Justificadas', 'Faltas', 'Assiduidade %', 'Situação'])];
     t.participantes.map(person).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).forEach(p => {
       const c = personStats(t, p.id);
-      rows.push([p.nome, p.grupo, p.tel].concat(done.map(s => (s.presencas[p.id] || {}).s || 'F')).concat([c.P, c.A, c.J, c.F, c.taxa, c.apto ? 'Apto' : 'Não apto']));
+      rows.push([p.nome, p.funcao, p.tel].concat(done.map(s => (s.presencas[p.id] || {}).s || 'F')).concat([c.P, c.A, c.J, c.F, c.taxa, c.apto ? 'Apto' : 'Não apto']));
     });
     const text = '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
     saveFile(('Presencas ' + t.nome).replace(/[^\p{L}\p{N} _-]+/gu, '').replace(/\s+/g, '-') + '.csv', new Blob([text], { type: 'text/csv' }), 'text/csv');
