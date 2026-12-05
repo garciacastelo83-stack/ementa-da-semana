@@ -1,0 +1,55 @@
+name: Contratação Pública AO APK
+
+on:
+  push:
+    branches: [ main, contratacao ]
+    paths: [ 'contratacao/**', '.github/workflows/contratacao.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-contratacao
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Testes do leitor de diplomas
+        run: node contratacao/web/tests/parser.test.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Copiar a app para dentro do APK
+        run: |
+          mkdir -p contratacao/android/app/src/main/assets
+          cp -r contratacao/web/. contratacao/android/app/src/main/assets/
+          rm -rf contratacao/android/app/src/main/assets/tests
+      - name: Compilar APK
+        working-directory: contratacao/android
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Verificar APK
+        run: |
+          cp contratacao/android/app/build/outputs/apk/debug/app-debug.apk "ContratacaoPublicaAO-1.0.${{ github.run_number }}.apk"
+          unzip -l ContratacaoPublicaAO-*.apk | grep -E "assets/(index.html|js/parser.js|vendor/pdf.min.js)"
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs ContratacaoPublicaAO-*.apk | grep -i "SHA-256"
+      - name: Publicar na página de Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: contratacao-1.0.${{ github.run_number }}
+          name: Contratação Pública AO 1.0.${{ github.run_number }}
+          make_latest: false
+          body: |
+            **Contratação Pública AO** — legislação angolana da contratação pública, offline.
+
+            Descarregue o .apk no telemóvel, abra-o e toque em «Instalar» (Android 7 ou superior). As versões seguintes instalam-se por cima, sem perder notas nem diplomas.
+          files: ContratacaoPublicaAO-*.apk

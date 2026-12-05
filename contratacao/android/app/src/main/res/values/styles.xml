@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ecrã de arranque: fundo azul profundo com o logótipo -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@color/mentor_deep</item>
+        <item name="android:navigationBarColor">@color/mentor_deep</item>
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:colorAccent">@color/mentor_violet</item>
+    </style>
+</resources>
