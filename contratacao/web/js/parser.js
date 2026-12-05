@@ -39,15 +39,23 @@
     return out;
   }
 
+  function fixRoman(l) {
+    // «CAPÍTULO!», «CAPÍTULO Il», «TÍTULO 1V» → numeração romana correcta
+    return l.replace(/^(PARTE|LIVRO|T[ÍI]TULO|CAP[ÍI]TULO|SEC[ÇC][ÃA]O|SUBSEC[ÇC][ÃA]O)\s*([IVXLl1!|\]\[]{1,6})(\s*[\-–—.:]?\s*.*)?$/i, (m, k, r, rest) => k + ' ' + r.replace(/[l1!|\]\[]/g, 'I') + (rest || ''));
+  }
   function isHeading(l) {
+    l = fixRoman(l);
     const m = l.match(HEAD_RE);
     if (!m) return null;
     const kind = m[1].toUpperCase().replace('TITULO', 'TÍTULO').replace('CAPITULO', 'CAPÍTULO').replace(/SEC[ÇC][ÃA]O/, 'SECÇÃO').replace(/SUBSEC[ÇC][ÃA]O/, 'SUBSECÇÃO');
     const num = m[2] || '';
+    if (kind !== 'ANEXO' && !num && l.trim().toUpperCase() === l.trim() && l.trim().split(/\s+/).length === 1) return { kind, level: LEVELS[kind] || 3, num: '', label: kind, epigrafe: '' };   // número ilegível
     if (kind !== 'ANEXO' && !ROMAN.test(num)) return null;     // evita «Capítulo» dentro de uma frase
     if (l.length > 160) return null;
     if (kind === 'ANEXO' && num && !ROMAN.test(num) && !/^[A-Z]$/.test(num)) return null;
     const rest = clean(m[3]).replace(/^[\-–—.:]\s*/, '');
+    if (m[1] !== m[1].toUpperCase() && /[.;,]\s*$/.test(l)) return null;   // «… regime previsto no Título IV.»
+    if (/^[a-zà-ÿ]/.test(rest) || /^(n\.º|al[íi]nea)/i.test(rest)) return null;   // «… previsto no Capítulo VI do presente Diploma.»
     return { kind, level: LEVELS[kind] || 3, num, label: (kind + (num ? ' ' + num.toUpperCase() : '')).trim(), epigrafe: rest };
   }
   function isArticle(l) {
@@ -78,10 +86,17 @@
       if (prev !== undefined && !ITEM_RE.test(l + ' ') && !/[.:;!?»"]$/.test(prev)) arr[arr.length - 1] = prev + ' ' + l;
       else arr.push(l);
     };
+    let inFecho = false;
+    const FECHO = /^(Vist[oa] e aprovad[oa]|Publique-se|Luanda,? aos|O Presidente da Rep[úu]blica,|A Presidente da Assembleia Nacional|O Presidente da Assembleia Nacional|Promulgad[oa],? aos|Promulgad[oa] em)/i;
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
+      if (FECHO.test(l) && seg && seg.artigos.length) { inFecho = true; art = null; }
+      if (inFecho) {
+        if (isHeading(l) || isArticle(l) || (/^(C[ÓO]DIGO|REGULAMENTO|REGRAS|REGIME|ESTATUTO|ANEXO|LEI)\b/.test(l) && l === l.toUpperCase())) inFecho = false;
+        else { (seg.fecho = seg.fecho || []).push(l); continue; }
+      }
       // título de um código anexo (ex.: «CÓDIGO DO PROCEDIMENTO ADMINISTRATIVO»), em maiúsculas
-      const isCodeTitle = /^(C[ÓO]DIGO|REGULAMENTO|REGIME|ESTATUTO|LEI)\s+(D[OAE]S?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ ,]{6,}$/.test(l) && l === l.toUpperCase() && l.length < 140;
+      const isCodeTitle = /^(C[ÓO]DIGO|REGULAMENTO|REGRAS|REGIME|ESTATUTO|LEI)\s+(D[OAE]S?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ ,]{6,}$/.test(l) && l === l.toUpperCase() && l.length < 140;
       const h = isHeading(l);
       if (h) {
         art = null; pendingArtEpi = false;
@@ -111,14 +126,22 @@
         continue;
       }
       if (isCodeTitle && (!art || art.texto.length)) {
-        // guarda como título do próximo segmento (se a numeração recomeçar)
+        // guarda como título do próximo segmento (se a numeração recomeçar); junta a 2.ª linha se também estiver em maiúsculas
         pendingHead = l.replace(/\s+/g, ' ');
+        const nx = lines[i + 1];
+        if (nx && nx === nx.toUpperCase() && /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ ,]{4,}$/.test(nx) && !isHeading(nx) && !isArticle(nx)) { pendingHead += ' ' + nx.trim(); i++; }
         art = null;
         continue;
       }
       if (art) {
         if (pendingArtEpi) {
           pendingArtEpi = false;
+          // epígrafe entre parênteses que continua nas linhas seguintes
+          if (/^\(/.test(l) && !/\)\s*$/.test(l)) {
+            let ep = l, k = i;
+            while (k + 1 < lines.length && k - i < 3 && !/\)\s*$/.test(ep)) { k++; ep += ' ' + lines[k]; }
+            if (/\)\s*$/.test(ep)) { art.epigrafe = clean(ep.replace(/^\(|\)\s*$/g, '')); i = k; continue; }
+          }
           const pm = l.match(/^\((.+)\)$/) || (l.length < 110 && !/[.;:]$/.test(l) && !ITEM_RE.test(l + ' ') ? [null, l] : null);
           if (pm) { art.epigrafe = clean(pm[1]); continue; }
         }
@@ -127,8 +150,10 @@
       else if (headStack.length) {
         // texto solto após um título (raro): acrescenta à epígrafe se curto
         const hn = headStack[headStack.length - 1];
-        if (!hn.epigrafe && l.length < 160) hn.epigrafe = l; else doc.preambulo.push(l);
-      } else doc.preambulo.push(l);
+        if (!hn.epigrafe && l.length < 160) hn.epigrafe = l;
+        else if (!hn.children.length && l.length < 160 && (hn.epigrafe + ' ' + l).length < 240) hn.epigrafe = clean(hn.epigrafe + ' ' + l);   // epígrafe em várias linhas
+        else (doc.soltos = doc.soltos || []).push(l);
+      } else (doc.soltos = doc.soltos || []).push(l);
     }
     // títulos dos segmentos
     doc.segments.forEach((s, i) => { if (!s.title) s.title = i === 0 ? (opts.mainTitle || 'Diploma') : 'Anexo ' + i; });

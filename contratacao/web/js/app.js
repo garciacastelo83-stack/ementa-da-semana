@@ -32,7 +32,7 @@
     async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(v); tx.onerror = () => rej(tx.error); }); },
     async del(k) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
   };
-  let META = { order: [], favs: [], notes: {}, recent: [], settings: { fs: 1, theme: 'light' } };   // order: ids dos diplomas
+  let META = { order: [], favs: [], notes: {}, recent: [], corr: {}, settings: { fs: 1, theme: 'light' } };   // order: ids dos diplomas
   const CACHE = {};   // id -> diploma completo
   const INDEX = [];   // resumo de cada diploma {id, sigla, titulo, nome, slot, key, artigos, importedAt}
   async function saveMeta() { await DB.set('meta', META); }
@@ -100,6 +100,7 @@
     if (p[0] === 'd' && dip(p[1])) { nav(''); return diplomaView(v, dip(p[1]), p[2]); }
     if (p[0] === 'a' && dip(p[1])) { nav(''); return articleView(v, dip(p[1]), p[2]); }
     if (p[0] === 'preambulo' && dip(p[1])) { nav(''); return preambleView(v, dip(p[1])); }
+    if (p[0] === 'anexo' && dip(p[1])) { nav(''); return anexoView(v, dip(p[1]), +p[2] || 0); }
     if (p[0] === 'pesquisa') { nav('pesquisa'); return searchView(v, new URLSearchParams(query || '').get('q') || ''); }
     if (p[0] === 'favoritos') { nav('favoritos'); return savedView(v); }
     if (p[0] === 'definicoes') { nav('definicoes'); return settingsView(v); }
@@ -139,13 +140,24 @@
       '<form class="row mt" id="jf"><input class="in" id="jn" type="number" inputmode="numeric" min="1" placeholder="Ir para o artigo n.º"><button class="btn" style="flex:none">Ir</button></form>' +
       (d.doc.preambulo && d.doc.preambulo.length && seg === segs[0] ? '<button class="li card mt" data-go="#/preambulo/' + d.id + '"><span class="grow small"><b>Preâmbulo</b></span>' + icon('chev') + '</button>' : '') +
       '<div class="tree mt">' + (seg.tree.length ? renderTree(seg.tree, 0) : seg.artigos.map(a => '<button class="art" data-go="#/a/' + d.id + '/' + a.id + '"><b>Art. ' + esc(a.num) + '</b> ' + esc(a.epigrafe || '') + '</button>').join('')) + '</div>' +
-      '<p class="tiny muted mt">' + esc(d.fonte ? 'Fonte: ' + d.fonte + '. ' : '') + 'Carregado em ' + new Date(d.importedAt).toLocaleDateString('pt-PT') + '.</p></div>';
+      (d.incluido ? '<p class="tiny muted mt">Fonte: ' + esc(d.fonte || '') + '. Texto obtido por reconhecimento óptico (OCR) da digitalização publicada no lex.ao. Pode conter pequenos erros de leitura: confirme com a publicação oficial e use «Corrigir» no artigo quando encontrar um.</p>' : '<p class="tiny muted mt">' + esc(d.fonte ? 'Fonte: ' + d.fonte + '. ' : '') + 'Carregado em ' + new Date(d.importedAt).toLocaleDateString('pt-PT') + '.</p>') +
+      ((d.doc.anexos || []).length && seg === segs[segs.length - 1] ? '<div class="sec"><h3>Anexos</h3></div><div class="list">' + d.doc.anexos.map((x, i) => '<button class="li" data-go="#/anexo/' + d.id + '/' + i + '"><span class="grow small"><b>' + esc(x.titulo) + '</b><span class="tiny muted" style="display:block">' + esc(x.descricao || '') + '</span></span>' + icon('chev') + '</button>').join('') + '</div>' : '') + '</div>';
     bind(v);
     $('#jf').onsubmit = e => { e.preventDefault(); const n = +$('#jn').value; const a = seg.artigos.find(x => x.n === n && !x.suf); if (a) location.hash = '#/a/' + d.id + '/' + a.id; else toast('O artigo ' + n + '.º não existe nesta parte do diploma.'); };
     $('#dq').onclick = () => { location.hash = '#/pesquisa?q=' + encodeURIComponent(d.sigla + ' '); };
   }
   function countArts(n) { return n.kind === 'ARTIGO' ? 1 : n.children.reduce((a, c) => a + countArts(c), 0); }
   function shortSeg(t) { t = t || ''; return t.length > 34 ? t.slice(0, 32) + '…' : t; }
+
+  function anexoView(v, d, i) {
+    const x = (d.doc.anexos || [])[i];
+    if (!x) { location.hash = '#/d/' + d.id; return; }
+    const seg = d.doc.segments[d.doc.segments.length - 1];
+    const body = (x.texto || []).map(l => '<p>' + linkify(d, seg, l) + '</p>').join('') + (x.nota ? '<p class="small muted"><i>' + esc(x.nota) + '</i></p>' : '');
+    v.innerHTML = top(x.titulo, d.titulo, '#/d/' + d.id + '/' + seg.id) + '<div class="screen"><div class="card"><div class="small muted">' + esc(x.descricao || '') + '</div><div class="prose legal mt">' + body + '</div></div>' +
+      '<div class="row mt">' + (i > 0 ? '<button class="btn ghost" data-go="#/anexo/' + d.id + '/' + (i - 1) + '">‹ ' + esc(d.doc.anexos[i - 1].titulo) + '</button>' : '<span class="grow"></span>') + (i < d.doc.anexos.length - 1 ? '<button class="btn ghost" data-go="#/anexo/' + d.id + '/' + (i + 1) + '">' + esc(d.doc.anexos[i + 1].titulo) + ' ›</button>' : '') + '</div></div>';
+    bind(v);
+  }
 
   function preambleView(v, d) {
     v.innerHTML = top('Preâmbulo', d.titulo, '#/d/' + d.id) + '<div class="screen"><div class="card prose">' + d.doc.preambulo.map(l => '<p>' + esc(l) + '</p>').join('') + '</div></div>';
@@ -167,7 +179,7 @@
     if (!a) { const segs = target.doc.segments.slice().reverse(); for (const sg of segs) { a = sg.artigos.find(x => x.n === n && !x.suf); if (a) break; } }
     return a ? { d: target, a } : null;
   }
-  function linkify(d, seg, text) {
+  function linkify0(d, seg, text) {
     const refs = P.findRefs(text);
     let out = '', pos = 0;
     refs.forEach(r => {
@@ -189,6 +201,11 @@
     });
     return out + esc(text.slice(pos));
   }
+  function linkify(d, seg, text) {
+    const html = linkify0(d, seg, text), ax = (d.doc && d.doc.anexos) || [];
+    if (!ax.length) return html;
+    return html.replace(/\b(Anexo|ANEXO)\s+([IVXL]+)\b(?![^<]*<\/(?:a|button)>)/g, (m, k, r) => { const i = ax.findIndex(x => x.titulo === 'Anexo ' + r || x.titulo.startsWith('Anexo ' + r + ' ') || (/^Anexos I a/.test(x.titulo))); return i < 0 ? m : '<a class="ref" href="#/anexo/' + d.id + '/' + i + '">' + m + '</a>'; });
+  }
   function backlinks(d, a) {
     const own = INDEX.find(x => x.id === d.id);
     const res = [];
@@ -209,7 +226,9 @@
   function articleView(v, d, artId) {
     const f = findArt(d, artId);
     if (!f) { location.hash = '#/d/' + d.id; return; }
-    const { a, s } = f;
+    const s = f.s;
+    const corr = (META.corr || {})[d.id + '|' + f.a.id];
+    const a = corr ? Object.assign({}, f.a, { epigrafe: corr.epigrafe, texto: corr.texto }) : f.a;
     const idx = s.artigos.indexOf(a);
     const prev = s.artigos[idx - 1], next = s.artigos[idx + 1];
     const key = d.id + '|' + a.id;
@@ -220,9 +239,9 @@
       '<button class="ib ' + (fav ? 'on' : '') + '" id="fv" aria-label="Guardar">' + icon('star') + '</button>') + '<div class="screen" style="padding-top:4px">' +
       (a.path.length ? '<div class="crumbs">' + a.path.map(p => '<span>' + esc(p) + '</span>').join('') + '</div>' : '') +
       '<div class="card art-card"><div class="art-num">Artigo ' + esc(a.num) + '</div>' + (a.epigrafe ? '<h2 class="art-epi">' + esc(a.epigrafe) + '</h2>' : '') +
-      '<div class="prose legal">' + a.texto.map(t => '<p class="' + (/^[a-z]{1,2}\)\s|^[ivx]{1,5}\)\s/.test(t) ? 'al' : /^\d{1,3}\s*[.\-–]/.test(t) ? 'nr' : '') + '">' + linkify(d, s, t) + '</p>').join('') + '</div></div>' +
+      (corr ? '<div class="chip gold" style="margin-bottom:6px">Texto corrigido por si</div>' : '') + '<div class="prose legal">' + a.texto.map(t => '<p class="' + (/^[a-z]{1,2}\)\s|^[ivx]{1,5}\)\s/.test(t) ? 'al' : /^\d{1,3}\s*[.\-–]/.test(t) ? 'nr' : '') + '">' + linkify(d, s, t) + '</p>').join('') + '</div></div>' +
       (note ? '<div class="card note mt"><div class="tiny muted">A minha nota</div><p class="small" style="white-space:pre-wrap;margin:4px 0 0">' + esc(note) + '</p></div>' : '') +
-      '<div class="row mt wrap"><button class="btn ghost sm" id="nt">' + icon('note') + (note ? 'Editar nota' : 'Nota') + '</button><button class="btn ghost sm" id="cp">' + icon('copy') + 'Copiar</button><button class="btn ghost sm" id="sh">' + icon('share') + 'Partilhar</button></div>' +
+      '<div class="row mt wrap"><button class="btn ghost sm" id="nt">' + icon('note') + (note ? 'Editar nota' : 'Nota') + '</button><button class="btn ghost sm" id="fx">' + icon('edit') + 'Corrigir</button><button class="btn ghost sm" id="cp">' + icon('copy') + 'Copiar</button><button class="btn ghost sm" id="sh">' + icon('share') + 'Partilhar</button></div>' +
       '<div class="pn mt">' + (prev ? '<button class="btn ghost" data-go="#/a/' + d.id + '/' + prev.id + '">' + icon('prev') + 'Art. ' + esc(prev.num) + '</button>' : '<span></span>') + (next ? '<button class="btn ghost" data-go="#/a/' + d.id + '/' + next.id + '">Art. ' + esc(next.num) + icon('next') + '</button>' : '<span></span>') + '</div>' +
       '<div class="sec"><h3>Artigos que remetem para este</h3></div><div id="bl" class="small muted">A procurar…</div></div>';
     bind(v);
@@ -230,6 +249,12 @@
     $('#fv').onclick = async () => { const i = META.favs.indexOf(key); if (i >= 0) META.favs.splice(i, 1); else META.favs.unshift(key); await saveMeta(); $('#fv').classList.toggle('on'); toast(i >= 0 ? 'Retirado dos guardados.' : 'Artigo guardado.'); };
     $('#nt').onclick = () => sheet('<h3>Nota ao artigo ' + esc(a.num) + '</h3><textarea class="in" id="nx" style="min-height:160px" placeholder="Escreva a sua nota (só fica neste telemóvel)">' + esc(note || '') + '</textarea><div class="row mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="ns">Guardar</button></div>', (el, c) => {
       $('#ns', el).onclick = async () => { const t = $('#nx', el).value.trim(); if (t) META.notes[key] = t; else delete META.notes[key]; await saveMeta(); c(); route(); };
+    });
+    $('#fx').onclick = () => sheet('<h3>Corrigir o artigo ' + esc(a.num) + '</h3><p class="small muted">Use quando o texto tiver um erro de leitura. Um número ou alínea por linha.' + (d.incluido ? ' Texto original obtido por OCR da digitalização do Diário da República.' : '') + '</p>' +
+      '<label class="f">Epígrafe</label><input class="in" id="fe" value="' + esc(a.epigrafe || '') + '"><label class="f">Texto</label><textarea class="in" id="ft" style="min-height:240px">' + esc(a.texto.join('\n')) + '</textarea>' +
+      '<div class="row mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="fs">Guardar correcção</button></div>' + (corr ? '<button class="btn danger sm mt" id="fr">Repor o texto original</button>' : ''), (el, c) => {
+      $('#fs', el).onclick = async () => { META.corr = META.corr || {}; META.corr[key] = { epigrafe: $('#fe', el).value.trim(), texto: $('#ft', el).value.split('\n').map(x => x.trim()).filter(Boolean), at: Date.now() }; await saveMeta(); c(); route(); toast('Correcção guardada.'); };
+      if ($('#fr', el)) $('#fr', el).onclick = async () => { delete META.corr[key]; await saveMeta(); c(); route(); toast('Texto original reposto.'); };
     });
     const plain = () => d.titulo + '\nArtigo ' + a.num + (a.epigrafe ? ' (' + a.epigrafe + ')' : '') + '\n' + a.texto.join('\n');
     $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(plain()); toast('Texto copiado.'); } catch (e) { if (window.AndroidBridge && AndroidBridge.copy) { AndroidBridge.copy(plain()); toast('Texto copiado.'); } else toast('Não foi possível copiar.'); } };
@@ -288,7 +313,9 @@
     const hits = [];
     if (terms.length) INDEX.filter(d => !fil || d.id === fil).forEach(si => {
       const d = dip(si.id);
-      d.doc.segments.forEach(s => s.artigos.forEach(a => {
+      d.doc.segments.forEach(s => s.artigos.forEach(a0 => {
+        const cr = (META.corr || {})[d.id + '|' + a0.id];
+        const a = cr ? Object.assign({}, a0, { epigrafe: cr.epigrafe, texto: cr.texto, id: a0.id }) : a0;
         const epi = P.strip(a.epigrafe || ''), body = P.strip(a.texto.join(' '));
         if (!terms.every(t => epi.includes(t) || body.includes(t))) return;
         let score = 0; terms.forEach(t => { if (epi.includes(t)) score += 10; score += Math.min(5, body.split(t).length - 1); });

@@ -1,0 +1,77 @@
+[
+ {
+  "pre": "dp88",
+  "slot": "rucp",
+  "sigla": "UCP",
+  "titulo": "Decreto Presidencial n.º 88/18, de 6 de Abril",
+  "nome": "Cria a Unidade de Contratação Pública e aprova o seu Regulamento",
+  "key": "dp 88/18",
+  "fonte": "Diário da República, I Série, n.º 44, de 6 de Abril de 2018",
+  "start": "^Decreto Presidencial n\\.º 88/18$",
+  "end": "^Despacho Presidencial n\\.º 39/18$",
+  "segTitles": [
+   "Decreto Presidencial n.º 88/18",
+   "Regulamento da Unidade de Contratação Pública"
+  ]
+ },
+ {
+  "pre": "lcp",
+  "slot": "lcp",
+  "sigla": "LCP",
+  "titulo": "Lei n.º 41/20, de 23 de Dezembro",
+  "nome": "Lei dos Contratos Públicos",
+  "key": "lei 41/20",
+  "fonte": "Diário da República, I Série, n.º 208, de 23 de Dezembro de 2020",
+  "start": "^Lei n\\.º 41/20$",
+  "end": "^ANEXO\\s*[I1l|\\]]$",
+  "anexos": "lcp-anexos.json",
+  "segTitles": [
+   "Lei dos Contratos Públicos"
+  ]
+ },
+ {
+  "pre": "cpa",
+  "slot": "cpa",
+  "sigla": "CPA",
+  "titulo": "Lei n.º 31/22, de 30 de Agosto",
+  "nome": "Código do Procedimento Administrativo",
+  "key": "lei 31/22",
+  "fonte": "Diário da República, I Série, n.º 164, de 30 de Agosto de 2022",
+  "start": "^Lei n\\.º 31/22$",
+  "end": "^\\(22-6465-E-AN\\)$",
+  "segTitles": [
+   "Lei n.º 31/22",
+   "Código do Procedimento Administrativo"
+  ]
+ },
+ {
+  "pre": "cpca",
+  "slot": "cpca",
+  "sigla": "CPCA",
+  "titulo": "Lei n.º 33/22, de 1 de Setembro",
+  "nome": "Código de Processo do Contencioso Administrativo",
+  "key": "lei 33/22",
+  "fonte": "Diário da República, I Série, n.º 166, de 1 de Setembro de 2022",
+  "start": "^Lei n\\.º 33/22$",
+  "segTitles": [
+   "Lei n.º 33/22",
+   "Código de Processo do Contencioso Administrativo"
+  ]
+ },
+ {
+  "pre": "oge",
+  "slot": "oge",
+  "sigla": "REOGE",
+  "titulo": "Decreto Presidencial n.º 74/26, de 23 de Abril",
+  "nome": "Regras de Execução do OGE 2026",
+  "key": "dp 74/26",
+  "fonte": "Diário da República, I Série, n.º 74, de 23 de Abril de 2026",
+  "start": "^Decreto Presidencial n\\.º 74/26$",
+  "end": "^ANEXO",
+  "anexos": "oge-anexos.json",
+  "segTitles": [
+   "Decreto Presidencial n.º 74/26",
+   "Regras de Execução do OGE para 2026"
+  ]
+ }
+]
