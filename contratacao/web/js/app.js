@@ -103,6 +103,7 @@
     if (p[0] === 'anexo' && dip(p[1])) { nav(''); return anexoView(v, dip(p[1]), +p[2] || 0); }
     if (p[0] === 'pesquisa') { nav('pesquisa'); return searchView(v, new URLSearchParams(query || '').get('q') || ''); }
     if (p[0] === 'favoritos') { nav('favoritos'); return savedView(v); }
+    if (p[0] === 'notas') { nav(''); return notasView(v, new URLSearchParams(query || '').get('q') || ''); }
     if (p[0] === 'definicoes') { nav('definicoes'); return settingsView(v); }
     nav(''); home(v);
   }
@@ -117,6 +118,7 @@
       (INDEX.length ? '<div class="sec"><h3>Diplomas</h3></div><div class="list">' + INDEX.map(d => '<button class="li" data-go="#/d/' + d.id + '"><span class="sig">' + esc(d.sigla) + '</span><span class="grow"><b class="ell">' + esc(d.nome || d.titulo) + '</b><span class="tiny muted ell">' + esc(d.titulo) + ' · ' + d.artigos + ' artigos</span></span>' + icon('chev') + '</button>').join('') + '</div>' : '') +
       (missing.length ? '<div class="sec"><h3>' + (INDEX.length ? 'Por carregar' : 'Carregue os diplomas') + '</h3></div><div class="list">' + missing.map(m => '<button class="li" data-slot="' + m.slot + '"><span class="sig off">' + esc(m.sigla) + '</span><span class="grow"><b class="ell small">' + esc(m.nome) + '</b><span class="tiny muted ell">' + esc(m.titulo) + '</span></span><span class="chip">' + icon('upload') + ' Carregar</span></button>').join('') + '</div>' +
         '<p class="tiny muted mt">Toque num diploma para carregar o ficheiro oficial (PDF do Diário da República, Word ou texto). A app organiza-o por capítulos e artigos, sem alterar o texto.</p>' : '') +
+      (COM.comentarios.length && INDEX.length ? '<button class="li card mt" data-go="#/notas">' + icon('note') + '<span class="grow small"><b>Notas das formações</b><span class="tiny muted" style="display:block">' + COM.comentarios.length + ' comentários de doutrina e prática associados aos artigos</span></span>' + icon('chev') + '</button>' : '') +
       (rec.length ? '<div class="sec"><h3>Consultados recentemente</h3></div><div class="list">' + rec.map(x => { const f = findArt(x.d, x.r.a); return '<button class="li" data-go="#/a/' + x.d.id + '/' + f.a.id + '"><span class="sig sm">' + esc(x.d.sigla) + '</span><span class="grow small"><b>Artigo ' + esc(f.a.num) + '</b> ' + esc(f.a.epigrafe) + '</span></button>'; }).join('') + '</div>' : '') +
       '<div class="sec"><h3>Adicionar outro diploma</h3></div><button class="btn ghost block" id="imp">' + icon('upload') + 'Importar diploma (PDF, Word, texto)</button></div>';
     bind(v);
@@ -131,7 +133,7 @@
     const seg = segs.find(s => s.id === segId) || segs[segs.length > 1 && segs[0].artigos.length <= 5 ? segs.length - 1 : 0];
     const art = id => seg.artigos.find(a => a.id === id);
     const renderTree = (nodes, depth) => nodes.map(n => {
-      if (n.kind === 'ARTIGO') { const a = art(n.ref); return a ? '<button class="art" data-go="#/a/' + d.id + '/' + a.id + '"><b>Art. ' + esc(a.num) + '</b> ' + esc(a.epigrafe || '') + (META.notes[d.id + '|' + a.id] ? ' <span class="dot" title="Tem nota"></span>' : '') + '</button>' : ''; }
+      if (n.kind === 'ARTIGO') { const a = art(n.ref); return a ? '<button class="art" data-go="#/a/' + d.id + '/' + a.id + '"><b>Art. ' + esc(a.num) + '</b> ' + esc(a.epigrafe || '') + (META.notes[d.id + '|' + a.id] ? ' <span class="dot" title="Tem nota"></span>' : '') + (META.settings.coments !== false && comCount(d, a.id) ? ' <span class="cmk" title="Tem notas das formações">F</span>' : '') + '</button>' : ''; }
       const nArts = countArts(n);
       return '<details class="node l' + depth + '"' + (depth === 0 && nodes.length <= 3 ? ' open' : '') + '><summary><span class="lbl">' + esc(n.label) + '</span><span class="epi">' + esc(n.epigrafe || '') + '</span><span class="cnt">' + nArts + '</span></summary><div class="kids">' + renderTree(n.children, depth + 1) + '</div></details>';
     }).join('');
@@ -157,6 +159,19 @@
     v.innerHTML = top(x.titulo, d.titulo, '#/d/' + d.id + '/' + seg.id) + '<div class="screen"><div class="card"><div class="small muted">' + esc(x.descricao || '') + '</div><div class="prose legal mt">' + body + '</div></div>' +
       '<div class="row mt">' + (i > 0 ? '<button class="btn ghost" data-go="#/anexo/' + d.id + '/' + (i - 1) + '">‹ ' + esc(d.doc.anexos[i - 1].titulo) + '</button>' : '<span class="grow"></span>') + (i < d.doc.anexos.length - 1 ? '<button class="btn ghost" data-go="#/anexo/' + d.id + '/' + (i + 1) + '">' + esc(d.doc.anexos[i + 1].titulo) + ' ›</button>' : '') + '</div></div>';
     bind(v);
+  }
+
+  function notasView(v, q) {
+    const items = COM.comentarios.map(c => { const d = INDEX.map(x => dip(x.id)).find(x => x && (x.id === c.dip || 'inc-' + x.slot === c.dip)); const f = d && findArt(d, c.art); return f ? { c, d, a: f.a, s: f.s } : null; }).filter(Boolean);
+    const nq = P.strip(q || '');
+    const shown = nq ? items.filter(x => (P.strip(x.c.texto.join(' ') + ' ' + x.a.epigrafe + ' ' + (COM.fontes[x.c.fonte] || ''))).includes(nq)) : items;
+    const byF = {}; Object.keys(COM.fontes).forEach(k => byF[k] = items.filter(x => x.c.fonte === k).length);
+    v.innerHTML = top('Notas das formações', shown.length + ' notas em ' + new Set(shown.map(x => x.d.id + x.a.id)).size + ' artigos', '#/') + '<div class="screen" style="padding-top:4px">' +
+      '<form class="search" id="nf">' + icon('search') + '<input class="in" id="nq" value="' + esc(q || '') + '" placeholder="Filtrar: reequilíbrio, fiscal, gestor…" autocomplete="off"></form>' +
+      '<p class="tiny muted mt">Comentários feitos a partir dos slides das formações: ' + Object.keys(COM.fontes).map(k => esc(COM.fontes[k]) + ' (' + byF[k] + ')').join('; ') + '. Não substituem o texto da lei.</p>' +
+      '<div class="list mt">' + shown.map(x => '<button class="li" data-go="#/a/' + x.d.id + '/' + x.a.id + '"><span class="sig sm">' + esc(x.d.sigla) + '</span><span class="grow small"><b>Art. ' + esc(x.a.num) + '</b> ' + esc(x.a.epigrafe || '') + '<span class="tiny muted" style="display:block">' + esc(x.c.texto[0].slice(0, 120)) + (x.c.texto[0].length > 120 ? '…' : '') + '</span></span>' + icon('chev') + '</button>').join('') + '</div></div>';
+    bind(v);
+    $('#nf').onsubmit = e => { e.preventDefault(); location.hash = '#/notas?q=' + encodeURIComponent($('#nq').value); };
   }
 
   function preambleView(v, d) {
@@ -223,6 +238,15 @@
     void own;
     return res.slice(0, 40);
   }
+  const COM = window.COMENTARIOS || { fontes: {}, comentarios: [] };
+  const comFor = (d, artId) => (META.settings.coments === false) ? [] : COM.comentarios.filter(c => (c.dip === d.id || c.dip === 'inc-' + d.slot) && c.art === artId);
+  const comCount = (d, artId) => COM.comentarios.filter(c => (c.dip === d.id || c.dip === 'inc-' + d.slot) && c.art === artId).length;
+  function comCard(d, s, list, open) {
+    if (!list.length) return '';
+    return '<details class="card com mt"' + (open ? ' open' : '') + '><summary><span class="com-h">' + icon('note') + ' Notas das formações</span><span class="chip gold">' + list.length + '</span></summary>' +
+      list.map(c => '<div class="com-i">' + c.texto.map(t => '<p>' + linkify(d, s, t) + '</p>').join('') + '<div class="tiny muted">' + esc(COM.fontes[c.fonte] || c.fonte) + '</div></div>').join('') + '</details>';
+  }
+
   function articleView(v, d, artId) {
     const f = findArt(d, artId);
     if (!f) { location.hash = '#/d/' + d.id; return; }
@@ -240,6 +264,7 @@
       (a.path.length ? '<div class="crumbs">' + a.path.map(p => '<span>' + esc(p) + '</span>').join('') + '</div>' : '') +
       '<div class="card art-card"><div class="art-num">Artigo ' + esc(a.num) + '</div>' + (a.epigrafe ? '<h2 class="art-epi">' + esc(a.epigrafe) + '</h2>' : '') +
       (corr ? '<div class="chip gold" style="margin-bottom:6px">Texto corrigido por si</div>' : '') + '<div class="prose legal">' + a.texto.map(t => '<p class="' + (/^[a-z]{1,2}\)\s|^[ivx]{1,5}\)\s/.test(t) ? 'al' : /^\d{1,3}\s*[.\-–]/.test(t) ? 'nr' : '') + '">' + linkify(d, s, t) + '</p>').join('') + '</div></div>' +
+      comCard(d, s, comFor(d, a.id), true) +
       (note ? '<div class="card note mt"><div class="tiny muted">A minha nota</div><p class="small" style="white-space:pre-wrap;margin:4px 0 0">' + esc(note) + '</p></div>' : '') +
       '<div class="row mt wrap"><button class="btn ghost sm" id="nt">' + icon('note') + (note ? 'Editar nota' : 'Nota') + '</button><button class="btn ghost sm" id="fx">' + icon('edit') + 'Corrigir</button><button class="btn ghost sm" id="cp">' + icon('copy') + 'Copiar</button><button class="btn ghost sm" id="sh">' + icon('share') + 'Partilhar</button></div>' +
       '<div class="pn mt">' + (prev ? '<button class="btn ghost" data-go="#/a/' + d.id + '/' + prev.id + '">' + icon('prev') + 'Art. ' + esc(prev.num) + '</button>' : '<span></span>') + (next ? '<button class="btn ghost" data-go="#/a/' + d.id + '/' + next.id + '">Art. ' + esc(next.num) + icon('next') + '</button>' : '<span></span>') + '</div>' +
@@ -416,9 +441,11 @@
       '<button class="btn ghost block mt" id="imp">' + icon('upload') + 'Importar outro diploma</button>' +
       '<p class="tiny muted">Para as Regras de Execução do OGE de um novo ano, toque em «Substituir» e escolha o novo diploma.</p>' +
       '<div class="sec"><h3>Leitura</h3></div><div class="card"><label class="f" style="margin-top:0">Tamanho do texto</label><div class="seg">' + [[0.92, 'Pequeno'], [1, 'Normal'], [1.12, 'Grande'], [1.25, 'Muito grande']].map(([k, l]) => '<button data-fs="' + k + '" class="' + ((st.fs || 1) == k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
+      '<label class="f">Notas das formações nos artigos</label><div class="seg"><button data-cm="1" class="' + (st.coments !== false ? 'on' : '') + '">Mostrar</button><button data-cm="0" class="' + (st.coments === false ? 'on' : '') + '">Esconder</button></div>' +
       '<label class="f">Tema</label><div class="seg"><button data-t="light" class="' + (st.theme !== 'dark' ? 'on' : '') + '">Claro</button><button data-t="dark" class="' + (st.theme === 'dark' ? 'on' : '') + '">Escuro</button></div></div>' +
       '<div class="sec"><h3>Cópia de segurança</h3></div><div class="list"><button class="li" id="ex">' + icon('share') + '<span class="grow small">Exportar notas, guardados e diplomas</span></button><button class="li" id="im">' + icon('upload') + '<span class="grow small">Restaurar uma cópia</span></button></div>' +
       '<p class="tiny muted center mt">Contratação Pública AO · versão 1.0<br>Funciona sem Internet. Os textos são os dos ficheiros carregados; confirme sempre com a publicação oficial no Diário da República.</p></div>';
+    $$('[data-cm]', v).forEach(b => b.onclick = async () => { META.settings.coments = b.dataset.cm === '1'; await saveMeta(); route(); });
     $('#imp').onclick = () => importFlow(null);
     $$('[data-rep]', v).forEach(b => b.onclick = () => importFlow(null, b.dataset.rep));
     $$('[data-ed]', v).forEach(b => b.onclick = () => {

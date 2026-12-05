@@ -114,3 +114,13 @@ mark { background: rgba(201,151,59,.35); color: inherit; border-radius: 3px; pad
 .spin { width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--line); border-top-color: var(--navy); animation: sp 1s linear infinite; margin: 4px auto 12px; }
 @keyframes sp { to { transform: rotate(360deg); } }
 .seg { overflow-x: auto; } .seg button { white-space: nowrap; }
+
+.com { border-left: 4px solid var(--navy); padding-top: 10px; }
+.com > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 700; }
+.com > summary::-webkit-details-marker { display: none; }
+.com-h { display: flex; align-items: center; gap: 8px; font-size: .95em; }
+.com-h svg { width: 18px; height: 18px; }
+.com-i { border-top: 1px solid var(--line, rgba(0,0,0,.08)); margin-top: 10px; padding-top: 8px; }
+.com-i p { margin: 0 0 6px; line-height: 1.5; font-size: .95em; }
+.cmk { display: inline-block; font-size: 10px; font-weight: 800; color: #fff; background: var(--navy); border-radius: 4px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+[data-theme="dark"] .com { border-left-color: #9DC0FF; }
